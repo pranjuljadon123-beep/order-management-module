@@ -2,4 +2,7 @@
 - [x] Part 1 · Control Tower: KPIs, savings by lane, LaneWatch and Procurement tiles, Customize view.
 - [x] Part 1 · LaneWatch merged into Tracking: corridors, Hormuz incident, card strip, LaneWatch tab, customer alerts, public tracking page.
 - [x] Part 1 · Procurement: email to RFQ, bid summary, savings strip, Email badge, two Settings cards.
-- [ ] Part 2 · Invoices, Messages, Copilot (waiting for the next message).
+- [x] Part 2 · Vendor Portal: emailed RFQ visible to an invited carrier and accepts a bid.
+- [x] Part 2 · Invoices: checked against awards, "Checked against" column, six demo invoices.
+- [x] Part 2 · Messages: three-pane page, five threads, suggested replies, LaneWatch alerts mirrored, unread badge.
+- [x] Part 2 · Copilot: Brief, Agents, email to RFQ in chat, /copilot/embed.

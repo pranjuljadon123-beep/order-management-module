@@ -102,6 +102,12 @@ export interface ProcurementSummary {
 
 const sameUtcDay = (a: number, b: number) => Math.floor(a / DAY_MS) === Math.floor(b / DAY_MS);
 
+/** Bidding is over, at least one vendor quoted, and nobody has been picked. */
+export function isAwaitingPick(rfq: RfqLike, hasQuotes: boolean, now: number = Date.now()): boolean {
+  const d = deriveRfqStatus(rfq, now);
+  return (d.status === 'MY_APPROVAL' || d.status === 'CLOSED') && (rfq.allocated_quantity ?? 0) <= 0 && hasQuotes;
+}
+
 export function procurementSummary(
   input: {
     rfqs: RfqRow[];
@@ -132,10 +138,7 @@ export function procurementSummary(
     bidsToday: quotesToday.length,
     bidVendorsToday: new Set(quotesToday.map((q) => q.carrier_id)).size,
     // Bidding is over, at least one vendor quoted, and nobody has been picked.
-    awaitingPick: derived.filter((r) =>
-      (r.d.status === 'MY_APPROVAL' || r.d.status === 'CLOSED')
-      && (r.rfq.allocated_quantity ?? 0) <= 0
-      && quotedRfqs.has(r.rfq.id)).length,
+    awaitingPick: derived.filter((r) => isAwaitingPick(r.rfq, quotedRfqs.has(r.rfq.id), now)).length,
     spendThisMonth: Math.round(input.awards.reduce((sum, a) => {
       const at = new Date(a.awarded_at ?? a.created_at ?? '').getTime();
       if (Number.isNaN(at) || at < monthStart || at > now) return sum;

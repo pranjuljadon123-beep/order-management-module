@@ -133,7 +133,15 @@ export function useEmailIntake() {
   const createRfq = useCreateRfq();
 
   const receive = useCallback(
-    async (email: { from: string; subject: string; body: string; cc?: string }) => {
+    async (
+      email: { from: string; subject: string; body: string; cc?: string },
+      /**
+       * Used by the Copilot, where the signed-in user asks for the RFQ themselves:
+       * `trusted` skips the sender check, `parsed` carries their edits and
+       * `vendorIds` their choice of vendors.
+       */
+      options: { trusted?: boolean; parsed?: ParsedBooking; vendorIds?: string[] } = {},
+    ) => {
       const receivedAt = new Date().toISOString();
       const base = { from: senderAddress(email.from), to: intakeAddress, cc: email.cc ?? '', subject: email.subject, body: email.body, receivedAt, rfqId: null, summarySentAt: null };
       const refresh = () => {
@@ -144,19 +152,20 @@ export function useEmailIntake() {
       };
 
       // A sender outside the allowed domains: recorded as ignored, nothing else happens.
-      if (!isAllowedSender(email.from, settings.allowedSenderDomains)) {
+      if (!options.trusted && !isAllowedSender(email.from, settings.allowedSenderDomains)) {
         await supabase.from('inbound_emails').insert({ ...base, parsed: null, status: 'ignored' });
         refresh();
         toast.info(`Email from ${base.from} ignored`, { description: 'The sender is not on the accepted domains list.' });
         return { status: 'ignored' as const, rfq: null };
       }
 
-      const parsed = parseBookingEmail({ from: email.from, subject: email.subject, body: email.body, receivedAt });
+      const parsed = options.parsed ?? parseBookingEmail({ from: email.from, subject: email.subject, body: email.body, receivedAt });
       const complete = parsed.missing.length === 0;
       const { data: stored } = await supabase.from('inbound_emails').insert({ ...base, parsed, status: 'received' }).select().single();
 
       const containers = parsed.equipment.reduce((sum, e) => sum + e.qty, 0);
-      const vendorIds = complete ? carriers.map((c) => c.id) : [];
+      const invited = options.vendorIds ? carriers.filter((c) => options.vendorIds!.includes(c.id)) : carriers;
+      const vendorIds = complete ? invited.map((c) => c.id) : [];
       const deadline = parsed.bidDeadline ?? new Date(Date.now() + settings.defaultBidWindowHours * 3_600_000).toISOString();
       const origin = parsed.origin ?? 'To be confirmed';
       const destination = parsed.destination ?? 'To be confirmed';

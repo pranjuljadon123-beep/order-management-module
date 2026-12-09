@@ -44,6 +44,15 @@ export interface Invoice {
   isPriority: boolean;
   createdAt: Date;
   updatedAt: Date;
+  /** What expectedAmount was checked against, e.g. "Award RFQ-118 · $1,800 × 2". */
+  basis?: string;
+  chargeType?: "freight" | "detention" | "demurrage";
+  /** Containers billed on a freight line. */
+  quantity?: number;
+  /** Detention or demurrage: days held and the daily rate. */
+  daysHeld?: number;
+  dailyRate?: number;
+  rateCardNumber?: string;
 }
 
 export type InvoiceFilter = 

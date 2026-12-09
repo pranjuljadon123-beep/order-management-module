@@ -1,5 +1,8 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import type { Invoice, InvoiceFilter, InvoiceStats, TransportMode } from "@/types/invoices";
+import { awardRefs, expectedAmountFor, rateCardRefs, type AwardRef, type RateCardRef } from "@/lib/invoices/expected";
 
 const mockInvoices: Invoice[] = [
   {
@@ -153,8 +156,80 @@ const mockInvoices: Invoice[] = [
   },
 ];
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
+async function tableRows(table: string): Promise<any[]> {
+  const { data, error } = await supabase.from(table).select("*");
+  if (error) throw error;
+  return data ?? [];
+}
+
+const toInvoice = (row: any): Invoice => ({
+  ...row,
+  uploadedAt: new Date(row.uploadedAt),
+  createdAt: new Date(row.createdAt),
+  updatedAt: new Date(row.updatedAt),
+});
+
+/** Sets expectedAmount and the "checked against" label. The sums are in lib/invoices/expected. */
+function checkInvoice(invoice: Invoice, awards: AwardRef[], cards: RateCardRef[]): Invoice {
+  const { expected, basis } = expectedAmountFor(invoice, awards, cards);
+  return { ...invoice, expectedAmount: expected, basis };
+}
+
+/** Awards and rate cards an invoice can be checked against. */
+export function useInvoiceReferences() {
+  const awards = useQuery({ queryKey: ["awards", "all"], queryFn: () => tableRows("awards") });
+  const rfqs = useQuery({ queryKey: ["rfqs", "all-rows"], queryFn: () => tableRows("rfqs") });
+  const quotes = useQuery({ queryKey: ["quotes", "all"], queryFn: () => tableRows("quotes") });
+  const cards = useQuery({ queryKey: ["rate-cards", "refs"], queryFn: () => tableRows("rate_cards") });
+  return useMemo(() => ({
+    awards: awardRefs(awards.data ?? [], rfqs.data ?? [], quotes.data ?? []),
+    rateCards: rateCardRefs(cards.data ?? []),
+  }), [awards.data, rfqs.data, quotes.data, cards.data]);
+}
+
+/** Invoices billed against awards, already checked. Read by Messages and the Copilot. */
+export function useCheckedInvoices(): Invoice[] {
+  const { data } = useQuery({ queryKey: ["invoices-store"], queryFn: () => tableRows("invoices") });
+  const refs = useInvoiceReferences();
+  return useMemo(
+    () => (data ?? []).map((row) => checkInvoice(toInvoice(row), refs.awards, refs.rateCards)),
+    [data, refs],
+  );
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
 export function useInvoices() {
-  const [invoices, setInvoices] = useState<Invoice[]>(mockInvoices);
+  const qc = useQueryClient();
+  const [rawInvoices, setInvoices] = useState<Invoice[]>(mockInvoices);
+  const refs = useInvoiceReferences();
+  const { data: stored } = useQuery({ queryKey: ["invoices-store"], queryFn: () => tableRows("invoices") });
+
+  // Invoices billed against awards live in the store; add them to the list once.
+  useEffect(() => {
+    if (!stored?.length) return;
+    setInvoices((prev) => {
+      const have = new Set(prev.map((i) => i.id));
+      const fresh = stored.filter((row) => !have.has(row.id)).map(toInvoice);
+      // A status changed elsewhere (a dispute sent from the Copilot) shows here too.
+      const status = new Map(stored.map((row) => [row.id, row.status]));
+      const changed = prev.some((i) => status.has(i.id) && status.get(i.id) !== i.status);
+      if (!fresh.length && !changed) return prev;
+      return [...fresh, ...prev.map((i) => (status.has(i.id) && status.get(i.id) !== i.status ? { ...i, status: status.get(i.id) } : i))];
+    });
+  }, [stored]);
+
+  const invoices = useMemo(
+    () => rawInvoices.map((i) => checkInvoice(i, refs.awards, refs.rateCards)),
+    [rawInvoices, refs],
+  );
+
+  const persistStatus = useCallback((ids: string[], status: Invoice["status"]) => {
+    const mine = (stored ?? []).filter((row) => ids.includes(row.id)).map((row) => row.id);
+    if (!mine.length) return;
+    supabase.from("invoices").update({ status }).in("id", mine)
+      .then(() => qc.invalidateQueries({ queryKey: ["invoices-store"] }));
+  }, [stored, qc]);
   const [filter, setFilter] = useState<InvoiceFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedInvoices, setSelectedInvoices] = useState<string[]>([]);
@@ -238,13 +313,15 @@ export function useInvoices() {
     setInvoices(prev =>
       prev.map(inv => inv.id === id ? { ...inv, status: "approved" as const, updatedAt: new Date() } : inv)
     );
-  }, []);
+    persistStatus([id], "approved");
+  }, [persistStatus]);
 
   const rejectInvoice = useCallback((id: string) => {
     setInvoices(prev =>
       prev.map(inv => inv.id === id ? { ...inv, status: "rejected" as const, updatedAt: new Date() } : inv)
     );
-  }, []);
+    persistStatus([id], "rejected");
+  }, [persistStatus]);
 
   const deleteInvoices = useCallback((ids: string[]) => {
     setInvoices(prev => prev.filter(inv => !ids.includes(inv.id)));
@@ -256,7 +333,8 @@ export function useInvoices() {
       prev.map(inv => ids.includes(inv.id) ? { ...inv, status: "archived" as const } : inv)
     );
     setSelectedInvoices([]);
-  }, []);
+    persistStatus(ids, "archived");
+  }, [persistStatus]);
 
   return {
     invoices: filteredInvoices,

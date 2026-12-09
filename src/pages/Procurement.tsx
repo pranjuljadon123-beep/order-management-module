@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -22,6 +23,23 @@ const Procurement = () => {
   const { savings, fromEmailThisWeek } = useControlTowerProcurement();
   // When bidding closes on an RFQ that came from email, send the requester the summary.
   useBidSummaryJob(true);
+
+  // Links from Messages and the Copilot open one RFQ: /procurement?rfq=<id>
+  const [searchParams, setSearchParams] = useSearchParams();
+  const wantedRfq = searchParams.get('rfq');
+  useEffect(() => {
+    if (!wantedRfq) return;
+    setSelectedRfq({ id: wantedRfq } as AuctionRfq);
+    setSearchParams((prev) => { prev.delete('rfq'); return prev; }, { replace: true });
+  }, [wantedRfq, setSearchParams]);
+
+  // "Get air quote" in Messages lands here with the new RFQ form open: /procurement?create=1
+  const wantsCreate = searchParams.get('create') === '1';
+  useEffect(() => {
+    if (!wantsCreate) return;
+    setShowCreateDialog(true);
+    setSearchParams((prev) => { prev.delete('create'); return prev; }, { replace: true });
+  }, [wantsCreate, setSearchParams]);
 
   if (selectedRfq) {
     return (

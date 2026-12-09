@@ -7,6 +7,8 @@ import { UploadInvoiceDialog } from "@/components/invoices/UploadInvoiceDialog";
 import { useInvoices } from "@/hooks/useInvoices";
 import { useAiContext } from "@/hooks/useAiContext";
 import { toast } from "sonner";
+import { useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 
 const Invoices = () => {
   const {
@@ -28,6 +30,17 @@ const Invoices = () => {
     rejectInvoice,
     deleteInvoices,
   } = useInvoices();
+
+  // Links from Messages and the Copilot open one invoice: /invoices?invoice=<number>
+  const [searchParams, setSearchParams] = useSearchParams();
+  const wanted = searchParams.get("invoice");
+  useEffect(() => {
+    if (!wanted) return;
+    const inv = invoices.find((i) => i.invoiceNumber === wanted);
+    if (!inv) return;
+    setSelectedInvoice(inv);
+    setSearchParams((prev) => { prev.delete("invoice"); return prev; }, { replace: true });
+  }, [wanted, invoices, setSelectedInvoice, setSearchParams]);
 
   useAiContext("invoices", invoices, {
     approve: (id: string) => approveInvoice(id),

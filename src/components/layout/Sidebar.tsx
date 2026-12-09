@@ -11,6 +11,7 @@ import {
   ShoppingCart,
 } from "lucide-react";
 import daistrixLogo from "@/assets/daistrix-logo.svg";
+import { useUnreadMessages } from "@/hooks/useMessages";
 
 const navItems = [
   { icon: LayoutDashboard, label: "Control Tower", path: "/" },
@@ -26,6 +27,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ collapsed, onCollapsedChange }: SidebarProps) {
+  const unreadMessages = useUnreadMessages();
 
   return (
     <aside
@@ -75,8 +77,21 @@ export function Sidebar({ collapsed, onCollapsedChange }: SidebarProps) {
                 cn("nav-item", isActive && "active", collapsed && "justify-center px-2")
               }
             >
-              <item.icon className="h-5 w-5 shrink-0" />
+              <span className="relative shrink-0">
+                <item.icon className="h-5 w-5" />
+                {collapsed && item.path === "/messages" && unreadMessages > 0 && (
+                  <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-destructive" />
+                )}
+              </span>
               {!collapsed && <span>{item.label}</span>}
+              {!collapsed && item.path === "/messages" && unreadMessages > 0 && (
+                <span
+                  aria-label={`${unreadMessages} unread messages`}
+                  className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-[10px] font-medium text-destructive-foreground"
+                >
+                  {unreadMessages}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>

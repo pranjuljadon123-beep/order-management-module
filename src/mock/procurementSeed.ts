@@ -17,6 +17,11 @@ const VENDORS = [
   ['Coastal Express', 'CSTX', 4.0], ['Meridian Cargo', 'MRDN', 4.4],
 ] as const;
 
+/** Vendors the customer groups as "my Gulf vendors". */
+const GULF: string[] = ['Seabridge Logistics', 'Arcline Forwarding', 'Bluefin Freight', 'Harbor Line', 'Konkan Cargo Movers'];
+/** Free days at destination on each winning quote. */
+const WINNER_FREE_DAYS = [7, 10, 14, 10, 7];
+
 /** Past averages, with the monthly container count that makes up the baseline. */
 const BASELINE_LANES = [
   { origin: 'Nhava Sheva', destination: 'Jebel Ali', equipment: '40HC', average: 2000, perMonth: [14, 14, 14, 14, 14, 14, 14] },
@@ -78,7 +83,7 @@ export function buildProcurementSeed(existing: {
   const have = new Set(existing.carriers.map((c) => String(c.name).toLowerCase()));
   const carriers: Row[] = VENDORS.filter(([name]) => !have.has(name.toLowerCase())).map(([name, code, rating]) => ({
     id: `seed-carrier-${code.toLowerCase()}`, name, code, scac: code, supported_modes: ['ocean_fcl', 'ocean_lcl'], mode: 'ocean_fcl',
-    rating, is_active: true, contact_email: `rates@${name.toLowerCase().replace(/[^a-z]+/g, '')}.example`,
+    rating, is_active: true, ...(GULF.includes(name) ? { tags: ['Gulf'] } : {}), contact_email: `rates@${name.toLowerCase().replace(/[^a-z]+/g, '')}.example`,
     created_at: iso(now), updated_at: iso(now),
   }));
   const vendorId = (i: number) => {
@@ -119,7 +124,8 @@ export function buildProcurementSeed(existing: {
     const rateUnit = `per ${a.equipment}`;
 
     rfqs.push({
-      id: rfqId, rfq_number: rfqNo(i), title: `${a.origin} to ${a.destination}, ${a.qty} x ${a.equipment}`,
+      // The first award is the one the demo invoices and messages refer to.
+      id: rfqId, rfq_number: i === 0 ? `RFQ-${year}-118` : rfqNo(i), title: `${a.origin} to ${a.destination}, ${a.qty} x ${a.equipment}`,
       mode: 'ocean_fcl', rfq_type: 'spot', status: 'expired', workflow_status: 'CLOSED', auction_status: 'awarded',
       incoterms: 'FOB', bid_deadline: iso(awardedAt - DAY_MS / 2), deadline_at: iso(awardedAt - DAY_MS / 2),
       required_quantity: a.qty, allocated_quantity: a.qty, status_changed_at: iso(awardedAt),
@@ -146,7 +152,7 @@ export function buildProcurementSeed(existing: {
       quotes.push({
         id, quote_number: quoteNo(i * 3 + j), rfq_id: rfqId, lane_id: laneId, carrier_id: vendorId(v),
         quote_type: 'spot', status: j === 0 ? 'accepted' : 'submitted', version: 1,
-        base_freight_rate: total - 120, currency: 'USD', rate_unit: rateUnit, transit_time_days: 12 + j * 2,
+        base_freight_rate: total - 120, currency: 'USD', rate_unit: rateUnit, transit_time_days: 12 + j * 2, free_days_destination: j === 0 ? WINNER_FREE_DAYS[i] : 10,
         surcharges: [{ name: 'BAF', amount: 120, type: 'fixed' }], total_landed_cost: total, notes: '',
         submitted_at: iso(awardedAt - DAY_MS), created_at: iso(awardedAt - DAY_MS), updated_at: iso(awardedAt),
       });

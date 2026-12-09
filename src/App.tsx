@@ -1,19 +1,20 @@
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Index from "./pages/Index";
 import Procurement from "./pages/Procurement";
 import Tracking from "./pages/Tracking";
 import Invoices from "./pages/Invoices";
-import PlaceholderPage from "./pages/PlaceholderPage";
 import NotFound from "./pages/NotFound";
 import Auth from "./pages/Auth";
 import VendorPortal from "./pages/VendorPortal";
 import VendorRfqDetail from "./pages/VendorRfqDetail";
 import Settings from "./pages/Settings";
 import PublicTracking from "./pages/PublicTracking";
+import Messages from "./pages/Messages";
+import CopilotEmbed from "./pages/CopilotEmbed";
 
 // Website Pages
 import WebsiteHome from "./pages/website/WebsiteHome";
@@ -28,7 +29,14 @@ import Careers from "./pages/website/Careers";
 import Contact from "./pages/website/Contact";
 import Resources from "./pages/website/Resources";
 
-const queryClient = new QueryClient();
+// The vendor's RFQ page reads its invitation under its own key, which the
+// "Accept Invitation" action does not refresh. Refreshing it after any saved
+// change keeps that page from staying on "Invitation Pending" until a reload.
+const queryClient: QueryClient = new QueryClient({
+  mutationCache: new MutationCache({
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["vendor-rfq"] }); },
+  }),
+});
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -60,6 +68,9 @@ const App = () => (
           {/* Public tracking link sent to consignees: no app chrome, no sign-in */}
           <Route path="/t/:token" element={<PublicTracking />} />
 
+          {/* Copilot on its own, for the browser extension and email add-in side panel */}
+          <Route path="/copilot/embed" element={<CopilotEmbed />} />
+
           {/* Buyer Portal */}
           <Route path="/" element={<Index />} />
           <Route path="/tracking" element={<Tracking />} />
@@ -72,7 +83,7 @@ const App = () => (
           <Route path="/documents" element={<Navigate to="/tracking" replace />} />
           <Route path="/risk/*" element={<Navigate to="/tracking" replace />} />
           <Route path="/dispatch/:dispatchId" element={<Navigate to="/procurement" replace />} />
-          <Route path="/messages" element={<PlaceholderPage title="Messages" description="In-platform collaboration and communication tools coming soon." />} />
+          <Route path="/messages" element={<Messages />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

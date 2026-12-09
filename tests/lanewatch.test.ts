@@ -87,7 +87,7 @@ test('M1 buildAlertMessage produces the WhatsApp text for an act-now event', () 
   });
   assert.deepEqual(text.split('\n'), [
     'LaneWatch · ACT NOW',
-    'Hi Farah, your consignment Delhi ICD → Jebel Ali is affected by Shipping advisory after regional conflict, Strait of Hormuz.',
+    'Hi Ravi, your consignment Delhi ICD → Jebel Ali is affected by Shipping advisory after regional conflict, Strait of Hormuz.',
     'Container: MSKU7741026 · 40ft HC',
     'Vessel: MV Gulf Heron · 118W',
     'Original ETA: 14 Dec 2026',

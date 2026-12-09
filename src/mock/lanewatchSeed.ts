@@ -412,7 +412,7 @@ export const recipients: AlertRecipient[] = [
  * are stored masked.
  */
 export const customerRecipients: AlertRecipient[] = [
-  { id: 'rcp_gulf_pharma', tenantId: TENANT, name: 'Farah Qureshi', channel: 'whatsapp', maskedHandle: '********4410' },
+  { id: 'rcp_gulf_pharma', tenantId: TENANT, name: 'Ravi Mehta', channel: 'whatsapp', maskedHandle: '********4410' },
   { id: 'rcp_al_noor', tenantId: TENANT, name: 'Imran Saleh', channel: 'whatsapp', maskedHandle: '********7735' },
 ];
 

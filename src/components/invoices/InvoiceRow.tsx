@@ -156,6 +156,14 @@ export function InvoiceRow({
         </div>
       </div>
 
+      {/* Checked against */}
+      <div className="hidden w-[136px] shrink-0 text-xs text-muted-foreground lg:block">
+        <div>Checked against</div>
+        <div className="line-clamp-2 text-foreground" title={invoice.basis}>
+          {invoice.basis ?? "—"}
+        </div>
+      </div>
+
       {/* Dates */}
       <div className="hidden w-[130px] shrink-0 text-xs text-muted-foreground 2xl:block">
         <div>Uploaded</div>

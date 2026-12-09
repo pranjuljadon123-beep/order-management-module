@@ -6,3 +6,10 @@ Feature modules with multiple routes should share a module shell that composes A
 - LaneWatch safety is enforced in the engine, not in views: status only from `deriveStatus`, customer alerts only through `dispatchAlert` (via `sendCustomerAlertsFor`), handles on screen only through `maskHandle`, reads only through `scope()`; a view may hide a button but must never be the only thing stopping a WATCH from being sent.
 - Dropped modules are hidden from navigation and their routes redirect; files are not deleted, so links and history keep working.
 - Customer contacts (`customerRecipients`) stay separate from the internal recipient list, so an internal escalation can never reach a customer.
+- Messages and the Copilot never work figures out themselves: they read `useWorkspaceRecords` (container, RFQ and invoice context) and the pure modules `src/lib/invoices/`, `src/lib/messages/` and `src/lib/copilot/`, so a brief card, a suggested reply and the page it links to always show the same number.
+- Anything the Copilot or Messages drafts (reply, dispute, RFQ, award) is acted on only from a button's click handler, never from an effect, a chat response or a seed; a draft about a container is built from the LaneWatch verdict and must say nothing about an incident that is not ACT_NOW.
+- Customer alerts reach Messages only by mirroring what `dispatchAlert` already recorded (`planAlertSync`); Messages never creates an alert itself, so the dispatcher stays the single gate.
+- The Copilot panel (`CopilotPanel` + `useCopilotChat` in `src/components/ai/AiAssistant.tsx`) is one component used by both the launcher sheet and `/copilot/embed`; the embed only accepts `postMessage` from the origins in `src/lib/copilot/embed.ts`.
+- Email to RFQ has one creation path, `useEmailIntake().receive`, used by Settings and the Copilot alike, because vendor invitations, the Email badge and the bid summary all hang off it.
+- Demo rows for a new feature go in their own seed builder with its own "ensure" step keyed on a collection it creates (`buildWorkspaceSeed`, marker `message_threads`), so earlier seeds are never re-run.
+

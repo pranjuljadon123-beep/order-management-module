@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback, type ReactNode } from "react";
 import { Sparkles, Send, Loader2, ExternalLink, ArrowRight, X, Wand2, CheckCircle2, AlertCircle, Play, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -8,6 +8,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CopilotBrief } from "@/components/ai/CopilotBrief";
+import { CopilotAgents } from "@/components/ai/CopilotAgents";
+import { EmailRfqCard } from "@/components/ai/EmailRfqCard";
+import { defaultCopilotTab, type CopilotTab } from "@/lib/copilot/brief";
+import { detectEmailRfqRequest, type PastedEmail } from "@/lib/copilot/emailRfq";
 
 type AiAction = {
   type: "navigate" | "filter" | "external" | "info" | "execute";
@@ -46,6 +52,8 @@ type AiMessage = {
   clarify?: Clarify | null;
   // per-message multi-select scratchpad keyed by slot
   selected?: Record<string, string[]>;
+  // a pasted email turned into a draft RFQ card; only its button creates the RFQ
+  emailRfq?: { email: PastedEmail; vendorTag: string | null };
 };
 
 const SUGGESTED_QUESTIONS = [
@@ -122,19 +130,14 @@ function renderMarkdown(text: string): string {
     .replace(/\n/g, "<br/>");
 }
 
-export function AiAssistant() {
-  const [open, setOpen] = useState(false);
+/** Chat state and actions, shared by the launcher sheet and the stand-alone panel. */
+function useCopilotChat(openPath: (path: string) => void) {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [pending, setPending] = useState<Pending>(null);
-  const navigate = useNavigate();
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    if (open) setTimeout(() => textareaRef.current?.focus(), 100);
-  }, [open]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -147,6 +150,20 @@ export function AiAssistant() {
     setInput("");
     setLoading(true);
     try {
+      // An email pasted with "create an RFQ" is read here, in the browser. It becomes a
+      // draft card; nothing is created until the user presses the button on it.
+      const { data: carrierRows } = await supabase.from("carriers").select("*");
+      const tags = [...new Set(((carrierRows ?? []) as Array<{ tags?: string[] }>).flatMap((c) => c.tags ?? []))];
+      const emailRequest = detectEmailRfqRequest(question, tags);
+      if (emailRequest) {
+        setMessages((m) => [...m, {
+          role: "assistant",
+          content: "Here is the RFQ I read from that email. Check it, then create it when you are ready.",
+          actions: [],
+          emailRfq: emailRequest,
+        }]);
+        return;
+      }
       const context = await gatherContext();
       const history = messages.map((m) => ({ role: m.role, content: m.content }));
       const { data, error } = await supabase.functions.invoke("ai-assistant", {
@@ -180,10 +197,13 @@ export function AiAssistant() {
         if (okCount) toast.success(`Executed ${okCount} action${okCount > 1 ? "s" : ""}`);
         if (failCount) toast.error(`${failCount} action${failCount > 1 ? "s" : ""} failed`);
       }
-    } catch (e: any) {
-      const msg = e?.message ?? "Something went wrong";
-      setMessages((m) => [...m, { role: "assistant", content: `⚠️ ${msg}`, actions: [] }]);
-      toast.error("AI assistant error", { description: msg });
+    } catch {
+      // The assistant service is not reachable in this build: say so plainly, no error text.
+      setMessages((m) => [...m, {
+        role: "assistant",
+        content: "I couldn't reach the assistant just now, so I can't answer that one. Nothing was changed. You can try again in a moment, or use the Brief and Agents tabs, which work from your own data.",
+        actions: [],
+      }]);
     } finally {
       setLoading(false);
     }
@@ -208,15 +228,13 @@ export function AiAssistant() {
       return;
     }
     if (a.type === "navigate" && a.path) {
-      navigate(a.path);
-      setOpen(false);
+      openPath(a.path);
       return;
     }
     if (a.type === "filter" && a.path) {
       const params = new URLSearchParams();
       if (a.filterKey) params.set(a.filterKey, a.value ?? "");
-      navigate(`${a.path}${params.toString() ? `?${params}` : ""}`);
-      setOpen(false);
+      openPath(`${a.path}${params.toString() ? `?${params}` : ""}`);
       toast.info(`Applied filter: ${a.filterKey}=${a.value}`);
       return;
     }
@@ -229,38 +247,98 @@ export function AiAssistant() {
     if (a.type === "info") toast.info(a.label);
   }
 
+  /** Add an assistant message without calling the assistant (drafts built in the browser). */
+  const pushAssistant = useCallback((userText: string, message: Omit<AiMessage, "role">) => {
+    setMessages((m) => [...m, { role: "user", content: userText }, { role: "assistant", ...message }]);
+  }, []);
+
+  return {
+    input, setInput, loading, messages, setMessages, pending, setPending, scrollRef, textareaRef,
+    ask, updateMessageSelection, submitChipAnswer, runAction, pushAssistant,
+  };
+}
+
+export type CopilotChat = ReturnType<typeof useCopilotChat>;
+
+const TABS: Array<{ value: CopilotTab; label: string }> = [
+  { value: "brief", label: "Brief" },
+  { value: "chat", label: "Chat" },
+  { value: "agents", label: "Agents" },
+];
+
+interface CopilotPanelProps {
+  chat: CopilotChat;
+  tab: CopilotTab;
+  onTabChange: (tab: CopilotTab) => void;
+  /** "sheet" sits inside the launcher's Sheet; "embed" stands alone at full height. */
+  variant: "sheet" | "embed";
+  openPath: (path: string) => void;
+  /** Shown under the header, e.g. the email being read in the side panel. */
+  banner?: ReactNode;
+}
+
+export function CopilotPanel({ chat, tab, onTabChange, variant, openPath, banner }: CopilotPanelProps) {
+  const {
+    input, setInput, loading, messages, setMessages, pending, setPending, scrollRef, textareaRef,
+    ask, updateMessageSelection, submitChipAnswer, runAction,
+  } = chat;
+
+  useEffect(() => {
+    if (tab === "chat") setTimeout(() => textareaRef.current?.focus(), 100);
+  }, [tab, textareaRef]);
+
+  const tabs = (
+    <Tabs value={tab} onValueChange={(v) => onTabChange(v as CopilotTab)} className="pt-2">
+      <TabsList className="grid w-full grid-cols-3">
+        {TABS.map((t) => (
+          <TabsTrigger key={t.value} value={t.value}>{t.label}</TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  );
+  const mark = (
+    <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center">
+      <Sparkles className="h-4 w-4 text-primary-foreground" />
+    </div>
+  );
+  const description = "Ask about shipments, invoices, RFQs, documents, vendors or operations across your data.";
+
   return (
     <>
-      {/* Floating launcher */}
-      <button
-        onClick={() => setOpen(true)}
-        className={cn(
-          "fixed bottom-6 right-6 z-50 group flex items-center gap-2 rounded-full",
-          "bg-gradient-to-r from-primary to-accent text-primary-foreground",
-          "px-5 py-3 shadow-lg shadow-primary/30 hover:shadow-xl hover:shadow-primary/40",
-          "transition-all hover:scale-105 active:scale-95"
-        )}
-        aria-label="Open Daistrix AI assistant"
-      >
-        <Sparkles className="h-5 w-5" />
-        <span className="font-medium text-sm hidden sm:inline">Ask Daistrix AI</span>
-      </button>
-
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" className="w-full sm:max-w-xl p-0 flex flex-col gap-0">
+      {variant === "sheet" ? (
           <SheetHeader className="px-5 py-4 border-b border-border bg-gradient-to-r from-primary/5 to-accent/5">
             <SheetTitle className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center">
-                <Sparkles className="h-4 w-4 text-primary-foreground" />
-              </div>
+              {mark}
               Daistrix Copilot
               <Badge variant="secondary" className="ml-1 text-[10px]">Beta</Badge>
             </SheetTitle>
             <SheetDescription className="text-xs">
-              Ask about shipments, invoices, RFQs, documents, vendors or operations across your data.
+              {description}
             </SheetDescription>
+            {tabs}
           </SheetHeader>
+      ) : (
+          <div className="flex flex-col space-y-2 px-5 py-4 border-b border-border bg-gradient-to-r from-primary/5 to-accent/5">
+            <h1 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+              {mark}
+              Daistrix Copilot
+              <Badge variant="secondary" className="ml-1 text-[10px]">Beta</Badge>
+            </h1>
+            <p className="text-xs text-muted-foreground">{description}</p>
+            {tabs}
+          </div>
+      )}
 
+      {banner}
+
+      {tab !== "chat" && (
+          <div className="flex-1 overflow-y-auto px-5 py-4">
+            {tab === "brief" ? <CopilotBrief onNavigate={openPath} /> : <CopilotAgents />}
+          </div>
+      )}
+
+      {tab === "chat" && (
+        <>
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4">
             {messages.length === 0 && (
               <div className="space-y-4">
@@ -299,6 +377,7 @@ export function AiAssistant() {
                           className="text-sm leading-relaxed prose-sm"
                           dangerouslySetInnerHTML={{ __html: renderMarkdown(m.content) }}
                         />
+                        {m.emailRfq && <EmailRfqCard email={m.emailRfq.email} vendorTag={m.emailRfq.vendorTag} />}
                         {m.executed && m.executed.length > 0 && (
                           <div className="rounded-md border border-border bg-muted/30 p-2 space-y-1">
                             <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Actions executed</p>
@@ -453,6 +532,41 @@ export function AiAssistant() {
               </div>
             )}
           </div>
+        </>
+      )}
+    </>
+  );
+}
+
+export { useCopilotChat };
+
+export function AiAssistant() {
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<CopilotTab>("chat");
+  const navigate = useNavigate();
+  const openPath = useCallback((path: string) => { navigate(path); setOpen(false); }, [navigate]);
+  const chat = useCopilotChat(openPath);
+
+  return (
+    <>
+      {/* Floating launcher */}
+      <button
+        onClick={() => { setTab(defaultCopilotTab()); setOpen(true); }}
+        className={cn(
+          "fixed bottom-6 right-6 z-50 group flex items-center gap-2 rounded-full",
+          "bg-gradient-to-r from-primary to-accent text-primary-foreground",
+          "px-5 py-3 shadow-lg shadow-primary/30 hover:shadow-xl hover:shadow-primary/40",
+          "transition-all hover:scale-105 active:scale-95"
+        )}
+        aria-label="Open Daistrix AI assistant"
+      >
+        <Sparkles className="h-5 w-5" />
+        <span className="font-medium text-sm hidden sm:inline">Ask Daistrix AI</span>
+      </button>
+
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="right" className="w-full sm:max-w-xl p-0 flex flex-col gap-0">
+          <CopilotPanel chat={chat} tab={tab} onTabChange={setTab} variant="sheet" openPath={openPath} />
         </SheetContent>
       </Sheet>
     </>

@@ -8,6 +8,7 @@
  */
 
 import { buildProcurementSeed } from "./procurementSeed";
+import { buildWorkspaceSeed } from "./workspaceSeed";
 
 const STORAGE_KEY = "daistrix.mockdb.v2";
 const AUTH_KEY = "daistrix.mockauth.v1";
@@ -81,7 +82,7 @@ function seed(): Store {
     { id: uid(), user_id: demoUserId, email: "demo@daistrix.com", full_name: "Demo User", role: "buyer", carrier_id: null, is_active: true, created_at: nowIso(), updated_at: nowIso() },
   ];
 
-  return ensureProcurementData({
+  return ensureWorkspaceData(ensureProcurementData({
     carriers, customers, shippers, consignees,
     rfqs: [rfq1, rfq2],
     rfq_lanes: [laneA, laneB],
@@ -90,7 +91,7 @@ function seed(): Store {
     bids: [], auction_configs: [], lane_rankings: [], vendor_invitations: [],
     document_versions: [], document_comments: [], document_templates: [],
     order_documents: [], order_shipments: [], order_state_transitions: [],
-  });
+  }));
 }
 
 /**
@@ -109,14 +110,35 @@ function ensureProcurementData(s: Store): Store {
   return s;
 }
 
+/**
+ * Adds the Messages collections, the demo vendor sign-ins, vendor tags and the
+ * RFQ that is waiting for a pick. Runs once per store (the message_threads
+ * collection is the marker) and only adds to or labels demo rows.
+ */
+function ensureWorkspaceData(s: Store): Store {
+  if (Array.isArray(s.message_threads)) return s;
+  const add = buildWorkspaceSeed({
+    carriers: s.carriers || [], rfqs: s.rfqs || [], quotes: s.quotes || [], profiles: s.profiles || [],
+    baseUrl: typeof window !== "undefined" ? window.location.origin : "",
+  });
+  for (const [table, rows] of Object.entries(add.insert)) {
+    s[table] = [...(s[table] || []), ...rows];
+  }
+  for (const p of add.patch) {
+    const row = (s[p.table] || []).find((r) => r.id === p.id);
+    if (row) Object.assign(row, p.set);
+  }
+  return s;
+}
+
 function loadStore(): Store {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const saved: Store = JSON.parse(raw);
-      const before = saved.procurement_settings?.length ?? 0;
-      const next = ensureProcurementData(saved);
-      if ((next.procurement_settings?.length ?? 0) !== before) {
+      const upgraded = !(saved.procurement_settings?.length) || !Array.isArray(saved.message_threads);
+      const next = ensureWorkspaceData(ensureProcurementData(saved));
+      if (upgraded) {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
       }
       return next;
