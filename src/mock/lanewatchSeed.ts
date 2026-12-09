@@ -71,6 +71,22 @@ export const events: DisruptionEvent[] = [
     review: { reviewedBy: 'Ops coordinator', reviewedAt: '2026-11-07T01:35:00.000Z' },
     escalatedAt: '2026-11-07T01:35:00.000Z',   // 07:05 IST
   },
+  {
+    id: 'ev_hormuz_advisory',
+    tenantId: TENANT,
+    code: 'EV-1208-01',
+    title: 'Shipping advisory after regional conflict, Strait of Hormuz',
+    summary:
+      'Carriers are holding or slowing transits through the Strait of Hormuz after a regional security incident. Gulf-bound arrivals are expected 4 to 6 days late.',
+    category: 'geopolitical',
+    geographies: ['Strait of Hormuz'],
+    corridors: ['hormuz'],
+    firstSignalAt: '2026-12-08T01:10:00.000Z', // 06:40 IST
+    affectedFrom: '2026-12-08T06:00:00.000Z',
+    affectedTo: '2026-12-24T00:00:00.000Z',
+    review: { reviewedBy: 'Ops coordinator', reviewedAt: '2026-12-08T04:35:00.000Z', note: 'Carrier notice and security advisory read in full' },
+    escalatedAt: '2026-12-08T04:35:00.000Z',   // 10:05 IST
+  },
 ];
 
 /* ----------------------------------------------------------------- signals */
@@ -135,6 +151,38 @@ export const signals: Signal[] = [
     headline: 'Flights delayed as dust reduces visibility',
     observedAt: '2026-11-07T01:20:00.000Z',
   },
+
+  // Hormuz: social first, then outlets and two official sources, then a person.
+  {
+    id: 'sig_h1', tenantId: TENANT, eventId: 'ev_hormuz_advisory',
+    channel: 'social', authority: 'unverified', sourceName: 'Public X posts',
+    headline: 'Posts report vessels holding outside the strait (22 posts)',
+    observedAt: '2026-12-08T01:10:00.000Z',
+  },
+  {
+    id: 'sig_h2', tenantId: TENANT, eventId: 'ev_hormuz_advisory',
+    channel: 'news', authority: 'independent', sourceName: 'Gulf regional outlet D', outletId: 'outlet_gulf_regional_d',
+    headline: 'Regional outlet D: tanker and container traffic slowed in the strait',
+    observedAt: '2026-12-08T01:50:00.000Z',
+  },
+  {
+    id: 'sig_h3', tenantId: TENANT, eventId: 'ev_hormuz_advisory',
+    channel: 'official', authority: 'official', sourceName: 'Maritime security advisory',
+    headline: 'Maritime security advisory: heightened risk, transit with caution',
+    observedAt: '2026-12-08T02:40:00.000Z',
+  },
+  {
+    id: 'sig_h4', tenantId: TENANT, eventId: 'ev_hormuz_advisory',
+    channel: 'official', authority: 'official', sourceName: 'Demo Line carrier notice',
+    headline: 'Carrier notice: Gulf rotations delayed, arrivals revised by 4 to 6 days',
+    observedAt: '2026-12-08T03:30:00.000Z',
+  },
+  {
+    id: 'sig_h5', tenantId: TENANT, eventId: 'ev_hormuz_advisory',
+    channel: 'news', authority: 'independent', sourceName: 'International outlet E', outletId: 'outlet_international_e',
+    headline: 'International outlet E confirms shipping advisory for the strait',
+    observedAt: '2026-12-08T04:05:00.000Z',
+  },
 ];
 
 /* --------------------------------------------------------------- shipments */
@@ -152,6 +200,9 @@ export const shipments: LaneWatchShipment[] = [
     revisedArrivalTo: '2026-12-08T00:00:00.000Z',
     arrivalProvenance: 'lanewatch_estimate',
     linkedPoIds: ['po_4471', 'po_4473', 'po_4480'],
+    cargoValue: { amount: 412000, currency: 'USD' }, consigneeName: 'Demo Pharma Ltd',
+    routeCorridors: ['gujarat_konkan_coast', 'colombo_approach', 'bab_el_mandeb_red_sea', 'suez'],
+    trackingToken: 'lw-oc2318-4hd7qp2m', recipientIds: [],
     milestones: [
       { key: 'empty_pickup', label: 'Empty pickup', plannedAt: '2026-10-26', actualAt: '2026-10-27', state: 'done' },
       { key: 'gate_in', label: 'Gate-in', plannedAt: '2026-10-30', actualAt: '2026-10-30', state: 'done' },
@@ -174,6 +225,8 @@ export const shipments: LaneWatchShipment[] = [
     revisedArrivalTo: '2026-11-12T18:00:00.000Z',
     arrivalProvenance: 'lanewatch_estimate',
     linkedPoIds: ['po_4502', 'po_4505'],
+    cargoValue: { amount: 96500, currency: 'USD' }, consigneeName: 'Demo Biologics Inc.',
+    routeCorridors: [], trackingToken: 'lw-ar0912-9zk3vt8c', recipientIds: [],
     connection: {
       scheduled: '3h 15m', slowdown: '2h 20m', bufferUsed: '1h 15m', slowdownAmount: '2h 20m', overrun: '25m',
       bufferMinutes: 75, slowdownMinutes: 140, overrunMinutes: 25,
@@ -209,6 +262,10 @@ export const shipments: LaneWatchShipment[] = [
     revisedArrivalTo: '2026-12-16T00:00:00.000Z',
     arrivalProvenance: 'lanewatch_estimate',
     linkedPoIds: ['po_4490'],
+    cargoValue: { amount: 74000, currency: 'USD' }, consigneeName: 'Demo Chem Ltd',
+    // Cleared the Gulf leg in November; only the onward corridors remain ahead.
+    routeCorridors: ['gujarat_konkan_coast', 'bab_el_mandeb_red_sea', 'suez'],
+    trackingToken: 'lw-oc2324-x2r8bn5w', recipientIds: [],
     milestones: [
       { key: 'gate_in', label: 'Gate-in', plannedAt: '2026-11-08', estimatedFrom: '2026-11-10', estimatedTo: '2026-11-10', state: 'held' },
       { key: 'loaded', label: 'Loaded', plannedAt: '2026-11-10', state: 'pending' },
@@ -227,9 +284,75 @@ export const shipments: LaneWatchShipment[] = [
     revisedArrivalTo: null,
     arrivalProvenance: 'plan',
     linkedPoIds: ['po_4459'],
+    cargoValue: { amount: 38500, currency: 'USD' }, consigneeName: 'Demo Pharma Ltd',
+    routeCorridors: ['malacca', 'gujarat_konkan_coast'], trackingToken: 'lw-oc2297-m6c1yj9f', recipientIds: [],
     milestones: [
       { key: 'loaded', label: 'Loaded', plannedAt: '2026-10-30', actualAt: '2026-10-30', state: 'done' },
       { key: 'arrival', label: 'Arrival Nhava Sheva', plannedAt: '2026-11-14', state: 'pending' },
+    ],
+  },
+
+  // Gulf-bound containers on the Tracking page. None calls at a port named in
+  // the Hormuz advisory: they match on the corridor alone.
+  {
+    id: 'shp_gp_7741', tenantId: TENANT, reference: 'GP-7741', mode: 'ocean',
+    transportDoc: 'MSKU7741026', equipment: '40ft HC', carrier: 'Demo Line (fictional)', vesselOrFlight: 'MV Gulf Heron · 118W',
+    lane: 'Delhi ICD → Nhava Sheva → Jebel Ali',
+    origin: 'Delhi ICD', via: 'Nhava Sheva', destination: 'Jebel Ali',
+    cargo: 'Gulf Pharma Trading · pharma packaging material, 18 t',
+    plannedDeparture: '2026-12-05T00:00:00.000Z',
+    plannedArrival: '2026-12-14T00:00:00.000Z',
+    revisedArrivalFrom: '2026-12-18T00:00:00.000Z',
+    revisedArrivalTo: '2026-12-20T00:00:00.000Z',
+    arrivalProvenance: 'lanewatch_estimate',
+    linkedPoIds: ['po_5101', 'po_5102'],
+    cargoValue: { amount: 186400, currency: 'USD' }, consigneeName: 'Gulf Pharma Trading',
+    routeCorridors: ['gujarat_konkan_coast', 'hormuz'],
+    trackingToken: 'lw-msku7741-7f3k9qx2', recipientIds: ['rcp_gulf_pharma'],
+    milestones: [
+      { key: 'gate_in', label: 'Gate-in Nhava Sheva', plannedAt: '2026-12-03', actualAt: '2026-12-03', state: 'done' },
+      { key: 'etd', label: 'Departure (ETD)', plannedAt: '2026-12-05', actualAt: '2026-12-05', state: 'done' },
+      { key: 'arrival', label: 'Arrival Jebel Ali', plannedAt: '2026-12-14', estimatedFrom: '2026-12-18', estimatedTo: '2026-12-20', state: 'held' },
+    ],
+  },
+  {
+    id: 'shp_an_5520', tenantId: TENANT, reference: 'AN-5520', mode: 'ocean',
+    transportDoc: 'TGHU5520913', equipment: '20ft', carrier: 'Demo Line (fictional)', vesselOrFlight: 'MV Kutch Pearl · 072W',
+    lane: 'Mundra → Jebel Ali',
+    origin: 'Mundra', via: null, destination: 'Jebel Ali',
+    cargo: 'Al Noor Foods · packaged foods, 14 t',
+    plannedDeparture: '2026-12-04T00:00:00.000Z',
+    plannedArrival: '2026-12-11T00:00:00.000Z',
+    revisedArrivalFrom: '2026-12-15T00:00:00.000Z',
+    revisedArrivalTo: '2026-12-17T00:00:00.000Z',
+    arrivalProvenance: 'lanewatch_estimate',
+    linkedPoIds: ['po_5110'],
+    cargoValue: { amount: 128200, currency: 'USD' }, consigneeName: 'Al Noor Foods',
+    routeCorridors: ['gujarat_konkan_coast', 'hormuz'],
+    trackingToken: 'lw-tghu5520-b8n4wz6d', recipientIds: ['rcp_al_noor'],
+    milestones: [
+      { key: 'etd', label: 'Departure (ETD)', plannedAt: '2026-12-04', actualAt: '2026-12-04', state: 'done' },
+      { key: 'arrival', label: 'Arrival Jebel Ali', plannedAt: '2026-12-11', estimatedFrom: '2026-12-15', estimatedTo: '2026-12-17', state: 'held' },
+    ],
+  },
+  {
+    id: 'shp_gp_8842', tenantId: TENANT, reference: 'GP-8842', mode: 'ocean',
+    transportDoc: 'OOLU8842310', equipment: '40ft', carrier: 'Demo Line (fictional)', vesselOrFlight: 'MV Arabian Tern · 204W',
+    lane: 'Nhava Sheva → Dammam',
+    origin: 'Nhava Sheva', via: null, destination: 'Dammam',
+    cargo: 'Gulf Pharma Trading · medical consumables, 16 t',
+    plannedDeparture: '2026-12-06T00:00:00.000Z',
+    plannedArrival: '2026-12-16T00:00:00.000Z',
+    revisedArrivalFrom: '2026-12-21T00:00:00.000Z',
+    revisedArrivalTo: '2026-12-22T00:00:00.000Z',
+    arrivalProvenance: 'lanewatch_estimate',
+    linkedPoIds: ['po_5103'],
+    cargoValue: { amount: 98000, currency: 'USD' }, consigneeName: 'Gulf Pharma Trading',
+    routeCorridors: ['gujarat_konkan_coast', 'hormuz'],
+    trackingToken: 'lw-oolu8842-k5t1hv3s', recipientIds: ['rcp_gulf_pharma'],
+    milestones: [
+      { key: 'etd', label: 'Departure (ETD)', plannedAt: '2026-12-06', actualAt: '2026-12-06', state: 'done' },
+      { key: 'arrival', label: 'Arrival Dammam', plannedAt: '2026-12-16', estimatedFrom: '2026-12-21', estimatedTo: '2026-12-22', state: 'held' },
     ],
   },
 
@@ -242,6 +365,8 @@ export const shipments: LaneWatchShipment[] = [
     cargo: 'Confidential', plannedDeparture: '2026-11-01T00:00:00.000Z', plannedArrival: '2026-11-20T00:00:00.000Z',
     revisedArrivalFrom: null, revisedArrivalTo: null, arrivalProvenance: 'plan',
     linkedPoIds: [], milestones: [],
+    cargoValue: { amount: 51000, currency: 'USD' }, consigneeName: 'Other Co',
+    routeCorridors: [], trackingToken: 'lw-zz9001-q7w2e5r8', recipientIds: ['rcp_other'],
   },
 ];
 
@@ -256,6 +381,10 @@ export const purchaseOrders: PurchaseOrder[] = [
   { id: 'po_4502', tenantId: TENANT, poNumber: 'PO-4502', item: 'Vaccine intermediate', quantity: '12 pcs', counterparty: 'Demo Biologics Inc.', needBy: '2026-11-12T12:00:00.000Z', shipmentId: 'shp_ar_0912' },
   { id: 'po_4505', tenantId: TENANT, poNumber: 'PO-4505', item: 'Fill-finish consumables', quantity: '4 pcs', counterparty: 'Demo Fill-Finish LLC', needBy: '2026-11-15', shipmentId: 'shp_ar_0912' },
   { id: 'po_4459', tenantId: TENANT, poNumber: 'PO-4459', item: 'Carton stock', quantity: '6 t', counterparty: 'Demo Pharma Ltd', needBy: '2026-11-28', shipmentId: 'shp_oc_2297' },
+  { id: 'po_5101', tenantId: TENANT, poNumber: 'PO-5101', item: 'Blister foil', quantity: '10 t', counterparty: 'Gulf Pharma Trading', needBy: '2026-12-22', shipmentId: 'shp_gp_7741' },
+  { id: 'po_5102', tenantId: TENANT, poNumber: 'PO-5102', item: 'Carton board', quantity: '8 t', counterparty: 'Gulf Pharma Trading', needBy: '2026-12-19', shipmentId: 'shp_gp_7741' },
+  { id: 'po_5103', tenantId: TENANT, poNumber: 'PO-5103', item: 'Medical consumables', quantity: '16 t', counterparty: 'Gulf Pharma Trading', needBy: '2026-12-28', shipmentId: 'shp_gp_8842' },
+  { id: 'po_5110', tenantId: TENANT, poNumber: 'PO-5110', item: 'Packaged foods', quantity: '14 t', counterparty: 'Al Noor Foods', needBy: '2026-12-16', shipmentId: 'shp_an_5520' },
   { id: 'po_other', tenantId: OTHER_TENANT, poNumber: 'PO-9999', item: 'Confidential', quantity: '1 t', counterparty: 'Other Co', needBy: '2026-11-30', shipmentId: 'shp_other_1' },
 ];
 
@@ -275,6 +404,16 @@ export const recipients: AlertRecipient[] = [
   { id: 'rcp_2', tenantId: TENANT, name: 'Plant planner', channel: 'email', maskedHandle: 'pl*******@demo-pharma.example' },
   { id: 'rcp_3', tenantId: TENANT, name: 'Ops channel', channel: 'slack', maskedHandle: '#ops-****' },
   { id: 'rcp_other', tenantId: OTHER_TENANT, name: 'Other Co ops', channel: 'email', maskedHandle: 'op*@other.example' },
+];
+
+/**
+ * Consignee contacts for customer alerts. Kept apart from the internal list
+ * above so an internal escalation never lands on a customer's phone. Handles
+ * are stored masked.
+ */
+export const customerRecipients: AlertRecipient[] = [
+  { id: 'rcp_gulf_pharma', tenantId: TENANT, name: 'Farah Qureshi', channel: 'whatsapp', maskedHandle: '********4410' },
+  { id: 'rcp_al_noor', tenantId: TENANT, name: 'Imran Saleh', channel: 'whatsapp', maskedHandle: '********7735' },
 ];
 
 /** Shown on every LaneWatch screen. Not decorative. */

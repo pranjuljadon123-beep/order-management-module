@@ -7,6 +7,8 @@
  * Persists to localStorage so mutations survive reloads.
  */
 
+import { buildProcurementSeed } from "./procurementSeed";
+
 const STORAGE_KEY = "daistrix.mockdb.v2";
 const AUTH_KEY = "daistrix.mockauth.v1";
 
@@ -79,7 +81,7 @@ function seed(): Store {
     { id: uid(), user_id: demoUserId, email: "demo@daistrix.com", full_name: "Demo User", role: "buyer", carrier_id: null, is_active: true, created_at: nowIso(), updated_at: nowIso() },
   ];
 
-  return {
+  return ensureProcurementData({
     carriers, customers, shippers, consignees,
     rfqs: [rfq1, rfq2],
     rfq_lanes: [laneA, laneB],
@@ -88,13 +90,37 @@ function seed(): Store {
     bids: [], auction_configs: [], lane_rankings: [], vendor_invitations: [],
     document_versions: [], document_comments: [], document_templates: [],
     order_documents: [], order_shipments: [], order_state_transitions: [],
-  };
+  });
+}
+
+/**
+ * Adds the procurement collections (email intake, past-rate baseline,
+ * settings) and their demo rows. Runs once per store, including stores saved
+ * before these collections existed, and never touches rows already there.
+ */
+function ensureProcurementData(s: Store): Store {
+  if (Array.isArray(s.procurement_settings) && s.procurement_settings.length > 0) return s;
+  const add = buildProcurementSeed({
+    carriers: s.carriers || [], rfqs: s.rfqs || [], quotes: s.quotes || [], awards: s.awards || [],
+  });
+  for (const [table, rows] of Object.entries(add)) {
+    s[table] = [...(s[table] || []), ...rows];
+  }
+  return s;
 }
 
 function loadStore(): Store {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const saved: Store = JSON.parse(raw);
+      const before = saved.procurement_settings?.length ?? 0;
+      const next = ensureProcurementData(saved);
+      if ((next.procurement_settings?.length ?? 0) !== before) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      }
+      return next;
+    }
   } catch { /* ignore */ }
   const s = seed();
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch { /* ignore */ }

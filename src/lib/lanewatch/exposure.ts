@@ -127,19 +127,91 @@ export function worstCaseArrival(s: LaneWatchShipment): string | null {
   return s.revisedArrivalTo ?? s.revisedArrivalFrom ?? null;
 }
 
-/** Shipments an event touches, by geography overlap on origin, via or destination. */
+/**
+ * Shipments an event touches: by geography overlap on origin, via or
+ * destination, or because the route passes through a corridor the event names.
+ *
+ * A shipment that only departs after the event window has ended is not touched:
+ * a storm that closed a port last month says nothing about this week's sailing.
+ */
 export function shipmentsTouchedBy(
   event: DisruptionEvent,
   shipments: LaneWatchShipment[],
 ): LaneWatchShipment[] {
   const zones = new Set(event.geographies.map((g) => g.toLowerCase()));
+  const corridors = new Set(event.corridors ?? []);
+  const windowEnd = new Date(event.affectedTo).getTime();
   return shipments
     .filter((s) => s.tenantId === event.tenantId)
+    .filter((s) => {
+      const departs = new Date(s.plannedDeparture).getTime();
+      return Number.isNaN(departs) || Number.isNaN(windowEnd) || departs <= windowEnd;
+    })
     .filter((s) =>
       [s.origin, s.via, s.destination]
         .filter(Boolean)
-        .some((p) => zones.has(String(p).toLowerCase())),
+        .some((p) => zones.has(String(p).toLowerCase()))
+      || (s.routeCorridors ?? []).some((c) => corridors.has(c)),
     );
+}
+
+/** Why a shipment matched an event, in one plain sentence for the detail view. */
+export function matchReason(event: DisruptionEvent, shipment: LaneWatchShipment, corridorLabel: (id: string) => string = (id) => id): string {
+  const zones = new Set(event.geographies.map((g) => g.toLowerCase()));
+  const port = [shipment.origin, shipment.via, shipment.destination]
+    .filter(Boolean)
+    .find((p) => zones.has(String(p).toLowerCase()));
+  if (port) return `Port match: the shipment calls at ${port}.`;
+  const corridor = (shipment.routeCorridors ?? []).find((c) => (event.corridors ?? []).includes(c));
+  if (corridor) return `Corridor match: the route passes through ${corridorLabel(corridor)}.`;
+  return 'No direct match.';
+}
+
+/** Indicative conversion rates to USD, for a single value-at-risk total only. */
+export const INDICATIVE_USD_RATES: Record<string, number> = {
+  USD: 1, EUR: 1.08, GBP: 1.27, AED: 0.2723, SGD: 0.74, INR: 0.012,
+};
+
+export function toUsd(amount: number, currency: string): number {
+  const rate = INDICATIVE_USD_RATES[String(currency || 'USD').toUpperCase()];
+  if (!rate || !Number.isFinite(amount)) return 0;
+  return amount * rate;
+}
+
+/** Cargo value of the given shipments as one USD total. Pass only touched shipments. */
+export function valueAtRisk(shipments: LaneWatchShipment[]): { total: number; currency: 'USD'; shipments: number } {
+  let total = 0;
+  let counted = 0;
+  for (const s of shipments) {
+    if (!s.cargoValue) continue;
+    total += toUsd(s.cargoValue.amount, s.cargoValue.currency);
+    counted += 1;
+  }
+  return { total: Math.round(total), currency: 'USD', shipments: counted };
+}
+
+/** Money is formatted here so two screens never round the same value differently. */
+export function formatMoney(amount: number, currency = 'USD'): string {
+  return `${currency} ${Math.round(amount).toLocaleString('en-US')}`;
+}
+
+/** An event is live until the end of its affected window. */
+export function isEventLive(event: DisruptionEvent, now: string | number | Date = Date.now()): boolean {
+  const end = new Date(event.affectedTo).getTime();
+  if (Number.isNaN(end)) return true;
+  return end >= new Date(now).getTime();
+}
+
+/** "+4 to +6 days" between plan and the revised window, or null when unrevised. */
+export function delayWindowDays(s: LaneWatchShipment): { from: number; to: number } | null {
+  if (!s.revisedArrivalFrom && !s.revisedArrivalTo) return null;
+  const planned = new Date(s.plannedArrival).getTime();
+  const from = new Date(s.revisedArrivalFrom ?? s.revisedArrivalTo ?? s.plannedArrival).getTime();
+  const to = new Date(s.revisedArrivalTo ?? s.revisedArrivalFrom ?? s.plannedArrival).getTime();
+  return {
+    from: Math.max(0, Math.round((from - planned) / DAY_MS)),
+    to: Math.max(0, Math.round((to - planned) / DAY_MS)),
+  };
 }
 
 export function buildExposure(

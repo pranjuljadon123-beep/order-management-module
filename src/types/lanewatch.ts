@@ -57,6 +57,15 @@ export interface Signal {
  */
 export type EventStatus = 'WATCH' | 'ACT_NOW';
 
+/**
+ * Sea corridors a route can pass through without calling at a port there.
+ * An incident in a strait touches every shipment routed through it, which a
+ * port-name match alone cannot see.
+ */
+export type CorridorId =
+  | 'hormuz' | 'bab_el_mandeb_red_sea' | 'suez' | 'malacca'
+  | 'gujarat_konkan_coast' | 'cape_good_hope' | 'colombo_approach';
+
 export type EventCategory =
   | 'cyclone' | 'flood' | 'port_closure' | 'congestion' | 'strike'
   | 'geopolitical' | 'customs' | 'regulatory' | 'accident' | 'other';
@@ -76,6 +85,8 @@ export interface DisruptionEvent {
   category: EventCategory;
   /** Ports, airports, corridors this touches. Used to match exposure. */
   geographies: string[];
+  /** Sea corridors this touches. Matched against a shipment's routeCorridors. */
+  corridors?: CorridorId[];
   firstSignalAt: string;
   /** Window the disruption is expected to bite. Always an estimate. */
   affectedFrom: string;
@@ -172,6 +183,15 @@ export interface LaneWatchShipment {
     validationSignalId: string;
   };
   suggestedActions?: string[];
+  /** Declared cargo value. Used for value-at-risk, never for pricing. */
+  cargoValue?: { amount: number; currency: string };
+  consigneeName?: string;
+  /** Corridors the route passes through, set at booking or inferred. */
+  routeCorridors?: CorridorId[];
+  /** Opaque token for the public tracking page. Not guessable from the container. */
+  trackingToken?: string;
+  /** Customer contacts to alert on a confirmed incident. */
+  recipientIds?: string[];
 }
 
 /* ----------------------------------------------------------------------- PO */
@@ -261,6 +281,17 @@ export interface DispatchAttempt {
   delivered: boolean;
   /** Populated when the engine refused the send. */
   blockedReason?: string | null;
+}
+
+/** One customer alert that actually left the product, recorded by the dispatcher. */
+export interface CustomerAlertMessage {
+  eventId: string;
+  shipmentId: string;
+  recipientId: string;
+  channel: AlertChannel;
+  text: string;
+  trackingUrl: string;
+  createdAt: string;
 }
 
 /* ------------------------------------------------------------------ session */
