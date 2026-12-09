@@ -35,6 +35,7 @@ export type Database = {
           transit_time_weight: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           auction_end?: string | null
           auction_start?: string | null
@@ -105,6 +106,7 @@ export type Database = {
           status: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           allocation_percentage?: number | null
           award_number: string
@@ -191,6 +193,7 @@ export type Database = {
           sample_size: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avg_rate?: number | null
           created_at?: string
@@ -249,6 +252,7 @@ export type Database = {
           validity_start: string | null
           version: number
         }
+        ComputedFields: never
         Insert: {
           base_rate: number
           bid_number: string
@@ -333,6 +337,7 @@ export type Database = {
           supported_modes: string[] | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           contact_email?: string | null
@@ -381,6 +386,7 @@ export type Database = {
           state: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address_line1?: string | null
           address_line2?: string | null
@@ -441,6 +447,7 @@ export type Database = {
           state: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address_line1?: string | null
           address_line2?: string | null
@@ -495,6 +502,7 @@ export type Database = {
           user_id: string | null
           user_name: string | null
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -550,6 +558,7 @@ export type Database = {
           triggered_by: string | null
           triggered_by_system: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           document_id: string
@@ -592,10 +601,11 @@ export type Database = {
           incoterms: string[] | null
           is_active: boolean | null
           is_default: boolean | null
-          template_data: Json
+          template_data: NonNullable<Json>
           template_name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           country_code?: string | null
           created_at?: string
@@ -605,7 +615,7 @@ export type Database = {
           incoterms?: string[] | null
           is_active?: boolean | null
           is_default?: boolean | null
-          template_data: Json
+          template_data: NonNullable<Json>
           template_name: string
           updated_at?: string
         }
@@ -618,7 +628,7 @@ export type Database = {
           incoterms?: string[] | null
           is_active?: boolean | null
           is_default?: boolean | null
-          template_data?: Json
+          template_data?: NonNullable<Json>
           template_name?: string
           updated_at?: string
         }
@@ -632,11 +642,12 @@ export type Database = {
           document_type: Database["public"]["Enums"]["document_type"]
           id: string
           is_active: boolean | null
-          rule_config: Json
+          rule_config: NonNullable<Json>
           rule_name: string
           rule_type: string
           severity: string
         }
+        ComputedFields: never
         Insert: {
           applies_to_countries?: string[] | null
           applies_to_incoterms?: string[] | null
@@ -644,7 +655,7 @@ export type Database = {
           document_type: Database["public"]["Enums"]["document_type"]
           id?: string
           is_active?: boolean | null
-          rule_config: Json
+          rule_config: NonNullable<Json>
           rule_name: string
           rule_type: string
           severity?: string
@@ -656,7 +667,7 @@ export type Database = {
           document_type?: Database["public"]["Enums"]["document_type"]
           id?: string
           is_active?: boolean | null
-          rule_config?: Json
+          rule_config?: NonNullable<Json>
           rule_name?: string
           rule_type?: string
           severity?: string
@@ -668,18 +679,19 @@ export type Database = {
           change_reason: string | null
           changed_by: string | null
           changes_summary: string | null
-          content_data: Json
+          content_data: NonNullable<Json>
           created_at: string
           document_id: string
           file_url: string | null
           id: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           change_reason?: string | null
           changed_by?: string | null
           changes_summary?: string | null
-          content_data: Json
+          content_data: NonNullable<Json>
           created_at?: string
           document_id: string
           file_url?: string | null
@@ -690,7 +702,7 @@ export type Database = {
           change_reason?: string | null
           changed_by?: string | null
           changes_summary?: string | null
-          content_data?: Json
+          content_data?: NonNullable<Json>
           created_at?: string
           document_id?: string
           file_url?: string | null
@@ -744,6 +756,7 @@ export type Database = {
           validation_warnings: Json | null
           version: number | null
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -846,6 +859,7 @@ export type Database = {
           score: number | null
           total_vendors: number
         }
+        ComputedFields: never
         Insert: {
           bid_id?: string | null
           carrier_id: string
@@ -917,6 +931,7 @@ export type Database = {
           uploaded_by: string | null
           version: number | null
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -967,6 +982,7 @@ export type Database = {
           processed: boolean | null
           processed_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_data?: Json | null
@@ -1009,6 +1025,7 @@ export type Database = {
           shipment_status: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           allocated_quantity?: number | null
           allocated_volume?: number | null
@@ -1057,6 +1074,7 @@ export type Database = {
           triggered_by: string | null
           triggered_by_system: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           from_status?: Database["public"]["Enums"]["order_status"] | null
@@ -1093,34 +1111,35 @@ export type Database = {
         Row: {
           change_reason: string | null
           changed_by: string | null
-          changes: Json
+          changes: NonNullable<Json>
           created_at: string
           id: string
-          new_state: Json
+          new_state: NonNullable<Json>
           order_id: string
-          previous_state: Json
+          previous_state: NonNullable<Json>
           version: number
         }
+        ComputedFields: never
         Insert: {
           change_reason?: string | null
           changed_by?: string | null
-          changes: Json
+          changes: NonNullable<Json>
           created_at?: string
           id?: string
-          new_state: Json
+          new_state: NonNullable<Json>
           order_id: string
-          previous_state: Json
+          previous_state: NonNullable<Json>
           version: number
         }
         Update: {
           change_reason?: string | null
           changed_by?: string | null
-          changes?: Json
+          changes?: NonNullable<Json>
           created_at?: string
           id?: string
-          new_state?: Json
+          new_state?: NonNullable<Json>
           order_id?: string
-          previous_state?: Json
+          previous_state?: NonNullable<Json>
           version?: number
         }
         Relationships: [
@@ -1183,6 +1202,7 @@ export type Database = {
           weight_unit: string | null
           weight_value: number | null
         }
+        ComputedFields: never
         Insert: {
           actual_delivery_date?: string | null
           actual_pickup_date?: string | null
@@ -1315,6 +1335,7 @@ export type Database = {
           payload: Json | null
           processed: boolean | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           entity_id: string
@@ -1347,6 +1368,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           carrier_id?: string | null
           created_at?: string
@@ -1391,6 +1413,7 @@ export type Database = {
           transit_time_days: number | null
           version: number
         }
+        ComputedFields: never
         Insert: {
           base_freight_rate: number
           created_at?: string
@@ -1446,6 +1469,7 @@ export type Database = {
           validity_start: string | null
           version: number | null
         }
+        ComputedFields: never
         Insert: {
           base_freight_rate: number
           carrier_id: string
@@ -1518,15 +1542,16 @@ export type Database = {
         Row: {
           id: string
           lane_id: string
-          rankings: Json
+          rankings: NonNullable<Json>
           rfq_id: string
           round_number: number
           snapshot_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           lane_id: string
-          rankings: Json
+          rankings: NonNullable<Json>
           rfq_id: string
           round_number?: number
           snapshot_at?: string
@@ -1534,7 +1559,7 @@ export type Database = {
         Update: {
           id?: string
           lane_id?: string
-          rankings?: Json
+          rankings?: NonNullable<Json>
           rfq_id?: string
           round_number?: number
           snapshot_at?: string
@@ -1580,6 +1605,7 @@ export type Database = {
           valid_from: string
           valid_to: string
         }
+        ComputedFields: never
         Insert: {
           award_id?: string | null
           base_rate: number
@@ -1693,6 +1719,7 @@ export type Database = {
           weight_unit: string | null
           weight_value: number | null
         }
+        ComputedFields: never
         Insert: {
           consignee_id?: string | null
           created_at?: string
@@ -1816,6 +1843,7 @@ export type Database = {
           valid_from: string | null
           valid_to: string | null
         }
+        ComputedFields: never
         Insert: {
           auction_status?: string | null
           bid_deadline?: string | null
@@ -1914,6 +1942,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           carrier_name?: string | null
           created_at?: string
@@ -1970,6 +1999,7 @@ export type Database = {
           state: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address_line1?: string | null
           address_line2?: string | null
@@ -2020,6 +2050,7 @@ export type Database = {
           rfq_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           carrier_id: string
@@ -2065,6 +2096,7 @@ export type Database = {
           stage: Database["public"]["Enums"]["workflow_stage"]
           workflow_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -2107,6 +2139,7 @@ export type Database = {
           stage: Database["public"]["Enums"]["workflow_stage"]
           workflow_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -2161,13 +2194,28 @@ export type Database = {
         }
         Returns: string
       }
-      generate_award_number: { Args: never; Returns: string }
-      generate_bid_number: { Args: never; Returns: string }
-      generate_document_number: { Args: never; Returns: string }
-      generate_order_number: { Args: never; Returns: string }
-      generate_quote_number: { Args: never; Returns: string }
-      generate_rate_card_number: { Args: never; Returns: string }
-      generate_rfq_number: { Args: never; Returns: string }
+      generate_award_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      generate_bid_number: { Args: Record<PropertyKey, never>; Returns: string }
+      generate_document_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      generate_order_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      generate_quote_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      generate_rate_card_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      generate_rfq_number: { Args: Record<PropertyKey, never>; Returns: string }
     }
     Enums: {
       document_status:
@@ -2226,12 +2274,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2255,11 +2303,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2280,11 +2328,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2305,11 +2353,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2322,11 +2370,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
