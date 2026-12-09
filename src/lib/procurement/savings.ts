@@ -141,3 +141,29 @@ export function bestLaneText(lane: LaneSaving | null): string {
   if (!lane || lane.pastAverage === null || lane.changePct === null) return 'No lane below its past average yet';
   return `${lane.laneName} · ${formatUsd(lane.pastAverage)} → ${formatUsd(lane.newRate)} (${formatChange(lane.changePct)})`;
 }
+
+/** The words on the savings card, so the card itself adds nothing up. */
+export function savingsCardText(
+  lanes: LaneSaving[],
+  total: ReturnType<typeof totalSavings>,
+  baseline: { label: string; containers: number; lanes: number; firstMonth: string | null },
+  shown = 4,
+): { tiles: LaneSaving[]; subtitle: string; note: string | null; totalLine: string } {
+  const booked = lanes.filter((l) => l.hasBaseline);
+  const tiles = booked.slice(0, shown);
+  const dearer = booked.filter((l) => (l.saved ?? 0) < 0).map((l) => l.laneName);
+  const noteParts: string[] = [];
+  if (booked.length > tiles.length) noteParts.push(`Showing ${tiles.length} of ${booked.length} booked lanes`);
+  if (dearer.length) noteParts.push(`${dearer.join(', ')} cost more than before`);
+  const below = total.percent >= 0 ? 'below' : 'above';
+  return {
+    tiles,
+    subtitle: baseline.firstMonth
+      ? `Baseline: ${baseline.label}, ${baseline.containers} containers across ${baseline.lanes} lanes`
+      : 'Upload past shipments to measure savings against your own rates',
+    note: noteParts.length ? `${noteParts.join(' · ')}.` : null,
+    totalLine: total.containers > 0
+      ? `${Math.abs(total.percent)}% ${below} what the same ${total.containers} containers cost before`
+      : 'No awarded lanes with past data yet',
+  };
+}

@@ -8,6 +8,7 @@ interface ShipmentListProps {
   viewMode: ViewMode;
   onSelectShipment: (shipment: Shipment) => void;
   onMarkAlertRead: (shipmentId: string) => void;
+  onMarkLaneWatchRead?: (shipmentId: string) => void;
   sidebarCollapsed?: boolean;
 }
 
@@ -16,6 +17,7 @@ export function ShipmentList({
   viewMode,
   onSelectShipment,
   onMarkAlertRead,
+  onMarkLaneWatchRead,
   sidebarCollapsed = false,
 }: ShipmentListProps) {
   if (shipments.length === 0) {
@@ -53,6 +55,9 @@ export function ShipmentList({
           status={shipment.status}
           progress={shipment.progress}
           alert={shipment.alert}
+          laneWatch={shipment.laneWatch}
+          laneWatchRead={shipment.laneWatchRead}
+          onMarkLaneWatchRead={() => onMarkLaneWatchRead?.(shipment.id)}
           onSelect={() => onSelectShipment(shipment)}
           onMarkAlertRead={() => onMarkAlertRead(shipment.id)}
         />

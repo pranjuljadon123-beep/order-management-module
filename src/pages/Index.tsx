@@ -1,16 +1,26 @@
-import { Package, TrendingUp, AlertTriangle, DollarSign, Clock, CheckCircle } from "lucide-react";
+import { useState } from "react";
+import { Ship, Wallet, AlertTriangle, PiggyBank } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { KPICard } from "@/components/dashboard/KPICard";
-import { ShipmentMap } from "@/components/dashboard/ShipmentMap";
-import { ShipmentTable } from "@/components/dashboard/ShipmentTable";
-import { AlertsPanel } from "@/components/dashboard/AlertsPanel";
 import { QuickActions } from "@/components/dashboard/QuickActions";
-import { PerformanceChart } from "@/components/dashboard/PerformanceChart";
-import { DashboardFilters } from "@/components/dashboard/DashboardFilters";
+import { DashboardFilters, type FilterState } from "@/components/dashboard/DashboardFilters";
 import { ModularSavings } from "@/components/dashboard/ModularSavings";
 import { ModuleOverview } from "@/components/dashboard/ModuleOverview";
+import { CustomizeViewDialog } from "@/components/dashboard/CustomizeViewDialog";
+import { useControlTower } from "@/hooks/useControlTower";
+import { useControlTowerLayout } from "@/hooks/useControlTowerLayout";
+import { formatUsdCompact, type ModeFilter } from "@/lib/controlTower";
+import { formatUsd } from "@/lib/procurement/savings";
 
 const Index = () => {
+  const [mode, setMode] = useState<ModeFilter>("all");
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const { tracking, savings, modules } = useControlTower(mode);
+  const { layout, toggle, reset } = useControlTowerLayout();
+
+  const showKpis = layout["kpi-ocean"] || layout["kpi-value"] || layout["kpi-risk"] || layout["kpi-savings"];
+  const visibleModules = modules.filter((m) => layout[`module-${m.id}`]);
+
   return (
     <AppLayout>
       {/* Page Header */}
@@ -21,82 +31,81 @@ const Index = () => {
               Control Tower
             </h1>
             <p className="mt-1 text-muted-foreground">
-              Real-time visibility across your global supply chain
+              One view of your containers, risk and freight spend
             </p>
           </div>
-          <div className="xl:shrink-0"><QuickActions /></div>
+          <div className="xl:shrink-0"><QuickActions onCustomize={() => setCustomizeOpen(true)} /></div>
         </div>
       </div>
 
       {/* Dashboard Filters */}
       <div className="mb-6">
-        <DashboardFilters />
+        <DashboardFilters onFiltersChange={(f: FilterState) => setMode(f.transportMode as ModeFilter)} />
       </div>
 
       {/* KPI Cards */}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <KPICard
-          title="Active Shipments"
-          value="258"
-          change={12}
-          changeLabel="vs last month"
-          icon={<Package className="h-6 w-6" />}
-          variant="accent"
-        />
-        <KPICard
-          title="On-Time Rate"
-          value="94.2%"
-          change={2.4}
-          changeLabel="vs last month"
-          icon={<CheckCircle className="h-6 w-6" />}
-          variant="success"
-        />
-        <KPICard
-          title="Active Alerts"
-          value="12"
-          change={-18}
-          changeLabel="vs last week"
-          icon={<AlertTriangle className="h-6 w-6" />}
-          variant="warning"
-        />
-        <KPICard
-          title="Monthly Spend"
-          value="$1.2M"
-          change={-5}
-          changeLabel="vs budget"
-          icon={<DollarSign className="h-6 w-6" />}
-          variant="default"
-        />
-      </div>
+      {showKpis && (
+        <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {layout["kpi-ocean"] && (
+            <KPICard
+              title="Containers in ocean"
+              value={tracking.inMotion.ocean}
+              changeLabel={`+${tracking.inMotion.air} by air · ${tracking.inMotion.total} in motion`}
+              icon={<Ship className="h-6 w-6" />}
+              variant="accent"
+            />
+          )}
+          {layout["kpi-value"] && (
+            <KPICard
+              title="Cargo value on the water"
+              value={formatUsdCompact(tracking.cargoValueOnWater)}
+              changeLabel={`${formatUsdCompact(tracking.arrivingThisWeekValue)} arriving this week`}
+              icon={<Wallet className="h-6 w-6" />}
+              variant="default"
+            />
+          )}
+          {layout["kpi-risk"] && (
+            <KPICard
+              title="Containers at risk"
+              value={tracking.atRiskCount}
+              changeLabel={`${formatUsdCompact(tracking.atRiskValue)} cargo value at risk`}
+              icon={<AlertTriangle className="h-6 w-6" />}
+              variant="warning"
+            />
+          )}
+          {layout["kpi-savings"] && (
+            <KPICard
+              title="Freight saved vs past rates"
+              value={formatUsd(savings.total.saved)}
+              changeLabel={`${savings.total.percent}% below your past average`}
+              icon={<PiggyBank className="h-6 w-6" />}
+              variant="success"
+            />
+          )}
+        </div>
+      )}
 
-      {/* Modular Savings */}
-      <div className="mb-6">
-        <ModularSavings />
-      </div>
+      {/* Savings vs past rates */}
+      {layout.savings && (
+        <div className="mb-6">
+          <ModularSavings />
+        </div>
+      )}
 
       {/* Module Overview */}
-      <div className="mb-6">
-        <ModuleOverview />
-      </div>
-
-      {/* Map Section */}
-      <div className="mb-6">
-        <ShipmentMap />
-      </div>
-
-      {/* Main Content Grid */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Shipment Table - 2 columns */}
-        <div className="lg:col-span-2 space-y-6">
-          <ShipmentTable />
-          <PerformanceChart />
+      {visibleModules.length > 0 && (
+        <div className="mb-6">
+          <ModuleOverview modules={visibleModules} />
         </div>
+      )}
 
-        {/* Alerts Panel - 1 column */}
-        <div className="lg:col-span-1">
-          <AlertsPanel />
-        </div>
-      </div>
+      <CustomizeViewDialog
+        open={customizeOpen}
+        onOpenChange={setCustomizeOpen}
+        layout={layout}
+        onToggle={toggle}
+        onReset={reset}
+      />
     </AppLayout>
   );
 };

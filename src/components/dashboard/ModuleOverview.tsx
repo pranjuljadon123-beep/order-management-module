@@ -1,10 +1,6 @@
 import { 
   ShoppingCart, 
-  Truck, 
-  Package, 
-  FileText, 
-  DollarSign, 
-  AlertTriangle,
+  Globe,
   ArrowRight,
   Clock,
   CheckCircle2,
@@ -16,107 +12,17 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useNavigate } from "react-router-dom";
 
-interface ModuleStatus {
-  id: string;
-  name: string;
-  path: string;
-  icon: React.ComponentType<{ className?: string }>;
-  status: "healthy" | "warning" | "critical";
-  metrics: {
-    label: string;
-    value: string | number;
-    subLabel?: string;
-  }[];
-  alerts: number;
-  lastUpdated: string;
-}
+import type { ModuleTile } from "@/lib/controlTower";
 
-const moduleStatuses: ModuleStatus[] = [
-  {
-    id: "procurement",
-    name: "Procurement",
-    path: "/procurement",
-    icon: ShoppingCart,
-    status: "healthy",
-    metrics: [
-      { label: "Active RFQs", value: 8, subLabel: "3 closing today" },
-      { label: "Pending Quotes", value: 24 },
-      { label: "Awarded", value: "$1.2M", subLabel: "This month" },
-    ],
-    alerts: 2,
-    lastUpdated: "2 min ago",
-  },
-  {
-    id: "shipments",
-    name: "Shipments",
-    path: "/shipments",
-    icon: Truck,
-    status: "warning",
-    metrics: [
-      { label: "Active", value: 156 },
-      { label: "In Transit", value: 89, subLabel: "12 delayed" },
-      { label: "Arriving Today", value: 8 },
-    ],
-    alerts: 12,
-    lastUpdated: "Just now",
-  },
-  {
-    id: "tracking",
-    name: "Tracking",
-    path: "/tracking",
-    icon: Package,
-    status: "critical",
-    metrics: [
-      { label: "Containers", value: 423 },
-      { label: "Exceptions", value: 18, subLabel: "Action required" },
-      { label: "On-Time %", value: "87%", subLabel: "Below target" },
-    ],
-    alerts: 18,
-    lastUpdated: "1 min ago",
-  },
-  {
-    id: "documents",
-    name: "Documents",
-    path: "/documents",
-    icon: FileText,
-    status: "healthy",
-    metrics: [
-      { label: "Pending Review", value: 12 },
-      { label: "Processed Today", value: 48 },
-      { label: "Compliance Rate", value: "99.2%" },
-    ],
-    alerts: 0,
-    lastUpdated: "5 min ago",
-  },
-  {
-    id: "invoices",
-    name: "Invoices",
-    path: "/invoices",
-    icon: DollarSign,
-    status: "warning",
-    metrics: [
-      { label: "Pending Approval", value: 34, subLabel: "$245K value" },
-      { label: "Disputed", value: 5 },
-      { label: "Paid (MTD)", value: "$1.8M" },
-    ],
-    alerts: 5,
-    lastUpdated: "3 min ago",
-  },
-  {
-    id: "risk",
-    name: "Risk Monitor",
-    path: "/risk",
-    icon: AlertTriangle,
-    status: "critical",
-    metrics: [
-      { label: "Active Incidents", value: 4, subLabel: "2 critical" },
-      { label: "Affected Routes", value: 12 },
-      { label: "Risk Score", value: "High" },
-    ],
-    alerts: 4,
-    lastUpdated: "Just now",
-  },
-];
+const moduleIcons: Record<ModuleTile["id"], React.ComponentType<{ className?: string }>> = {
+  lanewatch: Globe,
+  procurement: ShoppingCart,
+};
+
+interface ModuleOverviewProps {
+  /** Tiles computed by useControlTower. Hidden tiles are simply not passed. */
+  modules: ModuleTile[];
+}
 
 const statusConfig = {
   healthy: {
@@ -139,8 +45,9 @@ const statusConfig = {
   },
 };
 
-export function ModuleOverview() {
+export function ModuleOverview({ modules: moduleStatuses }: ModuleOverviewProps) {
   const navigate = useNavigate();
+  if (moduleStatuses.length === 0) return null;
 
   return (
     <Card className="border-border bg-card">
@@ -151,7 +58,7 @@ export function ModuleOverview() {
               Module Overview
             </CardTitle>
             <p className="text-sm text-muted-foreground mt-1">
-              Consolidated view across all system modules
+              LaneWatch and Procurement at a glance
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -169,9 +76,10 @@ export function ModuleOverview() {
         </div>
       </CardHeader>
       <CardContent>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           {moduleStatuses.map((module) => {
             const status = statusConfig[module.status];
+            const ModuleIcon = moduleIcons[module.id];
             return (
               <div
                 key={module.id}
@@ -187,7 +95,7 @@ export function ModuleOverview() {
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
                     <div className={cn("flex h-9 w-9 items-center justify-center rounded-lg", status.bgColor)}>
-                      <module.icon className={cn("h-5 w-5", status.color)} />
+                      <ModuleIcon className={cn("h-5 w-5", status.color)} />
                     </div>
                     <div>
                       <h3 className="font-semibold text-foreground">{module.name}</h3>
@@ -222,12 +130,13 @@ export function ModuleOverview() {
                 </div>
 
                 {/* Footer */}
-                <div className="flex items-center justify-between pt-3 border-t border-border">
-                  <div className={cn("flex items-center gap-1 text-xs font-medium", status.color)}>
-                    <status.icon className="h-3 w-3" />
-                    {status.label}
+                <div className="flex items-center justify-between gap-3 pt-3 border-t border-border">
+                  <div className={cn("flex min-w-0 items-center gap-1 text-xs font-medium", status.color)}>
+                    <status.icon className="h-3 w-3 shrink-0" />
+                    <span className="shrink-0">{status.label}</span>
+                    <span className="truncate font-normal text-muted-foreground" title={module.footerNote}>· {module.footerNote}</span>
                   </div>
-                  <Button variant="ghost" size="sm" className="h-7 text-xs gap-1">
+                  <Button variant="ghost" size="sm" className="h-7 shrink-0 text-xs gap-1">
                     View Details
                     <ArrowRight className="h-3 w-3" />
                   </Button>

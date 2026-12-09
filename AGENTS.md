@@ -1,1 +1,8 @@
 Feature modules with multiple routes should share a module shell that composes AppLayout, keeping route pages free of duplicate application chrome; domain safeguards belong in standalone logic modules so tests can enforce them independently.
+
+- Business logic lives in small pure functions under `src/lib/` (`src/lib/lanewatch/`, `src/lib/procurement/`, `src/lib/controlTower.ts`), with tests in `tests/` run by `node --import ./tests/register.mjs --test tests/*.test.ts`; components and hooks never compute statuses, money, savings or dates themselves, so two screens cannot disagree.
+- Data goes through the localStorage mock store (`src/mock/mockDb.ts` behind `src/integrations/supabase/client.ts`) and `src/mock/lanewatchSeed.ts`; do not enable Lovable Cloud, add edge functions or new npm packages, because the real backend is separate and will implement the same adapter shapes (`SignalSource`, `parseBookingEmail` output).
+- New mock collections and their demo rows are added by an idempotent "ensure" step that also upgrades stores saved before they existed; never bump the storage key to reseed, because that wipes a user's data.
+- LaneWatch safety is enforced in the engine, not in views: status only from `deriveStatus`, customer alerts only through `dispatchAlert` (via `sendCustomerAlertsFor`), handles on screen only through `maskHandle`, reads only through `scope()`; a view may hide a button but must never be the only thing stopping a WATCH from being sent.
+- Dropped modules are hidden from navigation and their routes redirect; files are not deleted, so links and history keep working.
+- Customer contacts (`customerRecipients`) stay separate from the internal recipient list, so an internal escalation can never reach a customer.

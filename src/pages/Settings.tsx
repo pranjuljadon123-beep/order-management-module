@@ -13,7 +13,11 @@ import { Switch } from '@/components/ui/switch';
 import { useTeams, useAppUsers, type AppUser, type Team } from '@/hooks/useTeamsUsers';
 import { useShippers, useConsignees, useCustomers, useCreateShipper, useCreateConsignee, useCreateCustomer } from '@/hooks/useEntities';
 import { useCarriers } from '@/hooks/useProcurement';
-import { Users, Building2, Truck, Ship, Package, Settings2, Plus, Trash2, Search, ChevronDown } from 'lucide-react';
+import { Users, Building2, Truck, Ship, Package, Settings2, Plus, Trash2, Search, ChevronDown, Copy, Upload, Mail } from 'lucide-react';
+import { useProcurementSettings, useRateBaseline } from '@/hooks/useProcurementInsights';
+import { useLaneWatch } from '@/hooks/useLaneWatch';
+import { BaselineUploadDialog } from '@/components/procurement/BaselineUploadDialog';
+import { SimulateEmailDialog } from '@/components/procurement/SimulateEmailDialog';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
@@ -266,8 +270,114 @@ function PreferencesTab() {
   });
   const patch = (p: Partial<typeof prefs>) => { setPrefs(v => ({ ...v, ...p })); toast.success('Preference saved'); };
 
+  const { settings: intake, intakeAddress, update: updateIntake } = useProcurementSettings();
+  const { summary: baseline } = useRateBaseline();
+  const { settings: alerts, updateSettings: updateAlerts } = useLaneWatch();
+  const [showBaseline, setShowBaseline] = useState(false);
+  const [showSimulate, setShowSimulate] = useState(false);
+  const saveIntake = (p: Parameters<typeof updateIntake>[0]) => { updateIntake(p); toast.success('Preference saved'); };
+  const copyAddress = async () => {
+    try { await navigator.clipboard.writeText(intakeAddress); toast.success('RFQ address copied'); }
+    catch { toast.info(intakeAddress); }
+  };
+
   return (
     <div className="max-w-3xl space-y-6">
+      <div className="rounded-lg border bg-card p-5 space-y-4">
+        <div>
+          <h3 className="font-semibold">Procurement email intake</h3>
+          <p className="text-xs text-muted-foreground">Forward a booking request to this address and it becomes an RFQ sent to your active vendors.</p>
+        </div>
+        <div>
+          <Label>RFQ address</Label>
+          <div className="mt-1 flex gap-2">
+            <Input readOnly value={intakeAddress} className="font-mono" />
+            <Button variant="outline" className="shrink-0 gap-2" onClick={copyAddress}><Copy className="h-4 w-4" />Copy</Button>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="intake-domains">Accept emails from</Label>
+            <Input
+              id="intake-domains"
+              className="mt-1"
+              key={intake.allowedSenderDomains.join(',')}
+              defaultValue={intake.allowedSenderDomains.join(', ')}
+              placeholder="yourcompany.com"
+              onBlur={e => {
+                const domains = e.target.value.split(/[\s,;]+/).map(d => d.trim().toLowerCase().replace(/^@/, '')).filter(Boolean);
+                if (domains.join(',') !== intake.allowedSenderDomains.join(',')) saveIntake({ allowedSenderDomains: domains });
+              }}
+            />
+            <p className="mt-1 text-xs text-muted-foreground">Domains, separated by commas. Other senders are ignored.</p>
+          </div>
+          <div>
+            <Label htmlFor="intake-window">Default bidding window (hours)</Label>
+            <Input
+              id="intake-window"
+              className="mt-1"
+              type="number"
+              min={1}
+              key={intake.defaultBidWindowHours}
+              defaultValue={intake.defaultBidWindowHours}
+              onBlur={e => {
+                const hours = Math.max(1, Math.round(Number(e.target.value) || 24));
+                if (hours !== intake.defaultBidWindowHours) saveIntake({ defaultBidWindowHours: hours });
+              }}
+            />
+            <p className="mt-1 text-xs text-muted-foreground">Used when the email gives no deadline.</p>
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <div className="text-sm font-medium">Send bid summary to the requester</div>
+            <div className="text-xs text-muted-foreground">When bidding closes, the sender gets the ranked bids. Nothing is awarded automatically.</div>
+          </div>
+          <Switch checked={intake.sendSummary} onCheckedChange={v => saveIntake({ sendSummary: v })} />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <p className="text-sm text-muted-foreground">
+            Baseline: {baseline.label}, {baseline.containers} containers across {baseline.lanes} lanes
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => setShowBaseline(true)}><Upload className="h-4 w-4" />Upload past shipments (CSV)</Button>
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => setShowSimulate(true)}><Mail className="h-4 w-4" />Simulate incoming email</Button>
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-lg border bg-card p-5 space-y-4">
+        <h3 className="font-semibold">LaneWatch customer alerts</h3>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <div className="text-sm font-medium">Send WhatsApp to the consignee on confirmed incidents</div>
+            <div className="text-xs text-muted-foreground">Unconfirmed (Watch) incidents are never sent to customers.</div>
+          </div>
+          <Switch checked={alerts.whatsappOnConfirmed} onCheckedChange={v => { updateAlerts({ whatsappOnConfirmed: v }); toast.success('Preference saved'); }} />
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <div className="text-sm font-medium">Copy my team by email</div>
+            <div className="text-xs text-muted-foreground">Each customer alert is also sent to your ops mailbox.</div>
+          </div>
+          <Switch checked={alerts.copyTeamByEmail} onCheckedChange={v => { updateAlerts({ copyTeamByEmail: v }); toast.success('Preference saved'); }} />
+        </div>
+        <div>
+          <Label htmlFor="ops-email">Ops email</Label>
+          <Input
+            id="ops-email"
+            className="mt-1 max-w-sm"
+            type="email"
+            key={intake.opsEmail}
+            defaultValue={intake.opsEmail}
+            onBlur={e => { const v = e.target.value.trim(); if (v !== intake.opsEmail) saveIntake({ opsEmail: v }); }}
+          />
+        </div>
+      </div>
+
+      <BaselineUploadDialog open={showBaseline} onOpenChange={setShowBaseline} />
+      <SimulateEmailDialog open={showSimulate} onOpenChange={setShowSimulate} />
+
       <div className="rounded-lg border bg-card p-5 space-y-4">
         <h3 className="font-semibold">Notifications</h3>
         {[

@@ -124,6 +124,7 @@ export function buildProcurementSeed(existing: {
       incoterms: 'FOB', bid_deadline: iso(awardedAt - DAY_MS / 2), deadline_at: iso(awardedAt - DAY_MS / 2),
       required_quantity: a.qty, allocated_quantity: a.qty, status_changed_at: iso(awardedAt),
       source: a.fromEmail ? 'email' : 'manual', source_email_id: a.fromEmail ? emailId : null,
+      ...(a.fromEmail ? { source_sender: 'ravi.mehta@acmepharma.in', source_vendor_count: 3 } : {}),
       notes: 'Demo award used for the savings comparison.', created_at: iso(createdAt), updated_at: iso(awardedAt),
     });
     rfq_lanes.push({

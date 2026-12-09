@@ -50,6 +50,18 @@ import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import type { AuctionRfq, AuctionStatus, RfqType } from '@/types/auction';
 
+/** Where an RFQ came from, for the small line under the title. */
+function rfqSource(rfq: AuctionRfq) {
+  const r = rfq as AuctionRfq & { source?: string; source_sender?: string; source_vendor_count?: number; needs_review?: string[] };
+  const isEmail = r.source === 'email';
+  const sender = r.source_sender ? `from ${r.source_sender}` : 'from email';
+  const vendors = r.source_vendor_count ?? rfq.vendor_invitations?.length ?? 0;
+  return {
+    isEmail,
+    line: r.needs_review?.length ? `${sender} · needs review before sending` : `${sender} · sent to ${vendors} vendors`,
+  };
+}
+
 interface AuctionRfqListProps {
   onSelectRfq: (rfq: AuctionRfq) => void;
 }
@@ -224,7 +236,17 @@ export function AuctionRfqList({ onSelectRfq }: AuctionRfqListProps) {
                     <TableCell className="whitespace-nowrap font-medium text-foreground">
                       {rfq.rfq_number}
                     </TableCell>
-                    <TableCell className="max-w-[200px] truncate">{rfq.title}</TableCell>
+                    <TableCell className="max-w-[240px]">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate">{rfq.title}</span>
+                        {rfqSource(rfq).isEmail && (
+                          <Badge variant="outline" className="shrink-0 font-normal">Email</Badge>
+                        )}
+                      </div>
+                      {rfqSource(rfq).isEmail && (
+                        <div className="truncate text-xs text-muted-foreground">{rfqSource(rfq).line}</div>
+                      )}
+                    </TableCell>
                     <TableCell>
                       <Badge variant="outline" className={cn(
                         "whitespace-nowrap font-normal capitalize",

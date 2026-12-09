@@ -11,14 +11,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { parseShipmentCsv, type BulkShipmentRow } from "@/lib/lanewatch/bulkUpload";
 
 interface BulkUploadDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onUploadComplete: (count: number) => void;
+  /** Parsed CSV rows, including the optional cargo value and consignee contact. */
+  onUploadRows?: (rows: BulkShipmentRow[]) => void;
 }
 
-export function BulkUploadDialog({ open, onOpenChange, onUploadComplete }: BulkUploadDialogProps) {
+export function BulkUploadDialog({ open, onOpenChange, onUploadComplete, onUploadRows }: BulkUploadDialogProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -56,6 +59,23 @@ export function BulkUploadDialog({ open, onOpenChange, onUploadComplete }: BulkU
     if (!file) return;
     
     setIsUploading(true);
+
+    // A CSV is read for real, so cargo value and consignee contacts are kept.
+    if (onUploadRows && file.name.toLowerCase().endsWith(".csv")) {
+      const { rows, errors } = parseShipmentCsv(await file.text());
+      if (rows.length === 0) {
+        toast.error(errors[0]?.message ?? "No shipments found in the file");
+        setIsUploading(false);
+        return;
+      }
+      onUploadRows(rows);
+      onUploadComplete(rows.length);
+      if (errors.length) toast.warning(`${errors.length} row${errors.length === 1 ? "" : "s"} skipped`);
+      setFile(null);
+      setIsUploading(false);
+      onOpenChange(false);
+      return;
+    }
     
     // Simulate upload
     await new Promise(resolve => setTimeout(resolve, 2000));
@@ -145,6 +165,7 @@ export function BulkUploadDialog({ open, onOpenChange, onUploadComplete }: BulkU
             <ul className="list-disc list-inside space-y-1">
               <li>CSV or Excel format (.csv, .xlsx)</li>
               <li>Columns: Container ID, B/L Number, Carrier Code</li>
+              <li>Optional columns: origin, destination, cargo_value, currency, consignee_whatsapp, consignee_email</li>
               <li>Maximum 1000 rows per upload</li>
             </ul>
           </div>

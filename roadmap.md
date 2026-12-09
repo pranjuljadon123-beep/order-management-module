@@ -1,3 +1,5 @@
-- [x] Integrate the LaneWatch domain types, validation, exposure, guards, demo seed data, and shared read hook.
-- [x] Add the shared LaneWatch shell and five linked risk-monitoring screens, then wire routes, navigation, and assistant context.
-- [x] Pass all 31 safety/business-rule tests, typecheck, and verify all routes and key demo cases in preview.
+- [x] Part 1 · Navigation: five sidebar modules, old URLs redirect, public /t/:token route, bell opens LaneWatch risk.
+- [x] Part 1 · Control Tower: KPIs, savings by lane, LaneWatch and Procurement tiles, Customize view.
+- [x] Part 1 · LaneWatch merged into Tracking: corridors, Hormuz incident, card strip, LaneWatch tab, customer alerts, public tracking page.
+- [x] Part 1 · Procurement: email to RFQ, bid summary, savings strip, Email badge, two Settings cards.
+- [ ] Part 2 · Invoices, Messages, Copilot (waiting for the next message).

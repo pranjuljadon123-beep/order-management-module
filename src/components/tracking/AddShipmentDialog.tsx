@@ -24,6 +24,7 @@ import { CalendarIcon, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import type { AddShipmentDetails } from "@/hooks/useTracking";
 
 const carriers = [
   { value: "mscu", label: "MSC Mediterranean Shipping Company", prefix: "MSCU" },
@@ -59,6 +60,10 @@ const consignees = [
 ];
 
 const ports = [
+  { value: "INNSA", label: "Nhava Sheva, India (INNSA)" },
+  { value: "INMUN", label: "Mundra, India (INMUN)" },
+  { value: "AEJEA", label: "Jebel Ali, UAE (AEJEA)" },
+  { value: "SADMM", label: "Dammam, Saudi Arabia (SADMM)" },
   { value: "CNSHA", label: "Shanghai, China (CNSHA)" },
   { value: "SGSIN", label: "Singapore (SGSIN)" },
   { value: "NLRTM", label: "Rotterdam, Netherlands (NLRTM)" },
@@ -73,8 +78,10 @@ const ports = [
 interface AddShipmentDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAddShipment: (containerId: string, carrier: string) => void;
+  onAddShipment: (containerId: string, carrier: string, details?: AddShipmentDetails) => void;
 }
+
+const currencies = ["USD", "INR", "EUR", "GBP", "AED", "SGD"];
 
 export function AddShipmentDialog({ open, onOpenChange, onAddShipment }: AddShipmentDialogProps) {
   const [clientGroup, setClientGroup] = useState("");
@@ -88,6 +95,10 @@ export function AddShipmentDialog({ open, onOpenChange, onAddShipment }: AddShip
   const [originPort, setOriginPort] = useState("");
   const [destinationPort, setDestinationPort] = useState("");
   const [isDetectingCarrier, setIsDetectingCarrier] = useState(false);
+  const [cargoValue, setCargoValue] = useState("");
+  const [currency, setCurrency] = useState("USD");
+  const [consigneeWhatsapp, setConsigneeWhatsapp] = useState("");
+  const [consigneeEmail, setConsigneeEmail] = useState("");
 
   // Auto-detect carrier from container number prefix
   useEffect(() => {
@@ -123,7 +134,16 @@ export function AddShipmentDialog({ open, onOpenChange, onAddShipment }: AddShip
       return;
     }
 
-    onAddShipment(containerNumber.toUpperCase(), carrier);
+    onAddShipment(containerNumber.toUpperCase(), carrier, {
+      mode: mode === "air" ? "air" : "ocean",
+      origin: ports.find((p) => p.value === originPort)?.label,
+      destination: ports.find((p) => p.value === destinationPort)?.label,
+      consignee: consignees.find((c) => c.value === consignee)?.label,
+      cargoValue: Number(cargoValue.replace(/,/g, "")) || undefined,
+      currency,
+      whatsapp: consigneeWhatsapp.trim() || undefined,
+      email: consigneeEmail.trim() || undefined,
+    });
     toast.success(`Shipment ${containerNumber.toUpperCase()} added for tracking`);
     
     // Reset form
@@ -137,6 +157,10 @@ export function AddShipmentDialog({ open, onOpenChange, onAddShipment }: AddShip
     setShareWith("");
     setOriginPort("");
     setDestinationPort("");
+    setCargoValue("");
+    setCurrency("USD");
+    setConsigneeWhatsapp("");
+    setConsigneeEmail("");
     onOpenChange(false);
   };
 
@@ -327,6 +351,59 @@ export function AddShipmentDialog({ open, onOpenChange, onAddShipment }: AddShip
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+
+            {/* Cargo value */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="col-span-2 space-y-2">
+                <Label htmlFor="cargoValue">Cargo value</Label>
+                <Input
+                  id="cargoValue"
+                  inputMode="decimal"
+                  placeholder="e.g. 186400"
+                  value={cargoValue}
+                  onChange={(e) => setCargoValue(e.target.value.replace(/[^\d.,]/g, ""))}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Currency</Label>
+                <Select value={currency} onValueChange={setCurrency}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-popover">
+                    {currencies.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Consignee contact for LaneWatch alerts */}
+            <div className="space-y-2">
+              <Label htmlFor="consigneeWhatsapp">Consignee WhatsApp</Label>
+              <Input
+                id="consigneeWhatsapp"
+                placeholder="+971 50 000 0000"
+                value={consigneeWhatsapp}
+                onChange={(e) => setConsigneeWhatsapp(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="consigneeEmail">Consignee email</Label>
+              <Input
+                id="consigneeEmail"
+                type="email"
+                placeholder="name@company.com"
+                value={consigneeEmail}
+                onChange={(e) => setConsigneeEmail(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Used only for confirmed LaneWatch incidents. Contacts are stored masked.
+              </p>
             </div>
           </div>
         </ScrollArea>

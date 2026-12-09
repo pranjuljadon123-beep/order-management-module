@@ -110,6 +110,14 @@ function runCustomerAlerts(user: LaneWatchUser, eventId: string, options: { rese
   const exposure = buildExposure(event, myShipments, scope(purchaseOrders, user));
   let touched = myShipments.filter((s) => exposure.shipmentIds.includes(s.id));
   if (options.shipmentId) touched = touched.filter((s) => s.id === options.shipmentId);
+  // Contacts added later are stored against the shipment they belong to.
+  touched = touched.map((s) => ({
+    ...s,
+    recipientIds: [
+      ...(s.recipientIds ?? []),
+      ...store.recipients.filter((r) => (r as AlertRecipient & { shipmentId?: string }).shipmentId === s.id).map((r) => r.id),
+    ],
+  }));
 
   const merged = withOpsCopy(user, store, touched, scope(allRecipients(store), user), options.opsEmail);
   const result = sendCustomerAlertsFor({
@@ -372,14 +380,7 @@ export function useLaneWatch(user: LaneWatchUser = DEMO_USERS.controller) {
         channel: input.channel,
         maskedHandle: masked,
       };
-      setStore((prev) => {
-        const isUserShipment = prev.shipments.some((s) => s.id === shipmentId);
-        const shipments = isUserShipment
-          ? prev.shipments.map((s) => (s.id === shipmentId ? { ...s, recipientIds: [...(s.recipientIds ?? []), recipient.id] } : s))
-          // A seeded shipment is shadowed by a stored copy that carries the extra contact.
-          : prev.shipments;
-        return { ...prev, recipients: [...prev.recipients, { ...recipient, shipmentId } as AlertRecipient], shipments };
-      });
+      setStore((prev) => ({ ...prev, recipients: [...prev.recipients, { ...recipient, shipmentId } as AlertRecipient] }));
       return recipient;
     },
     [myShipments, user],

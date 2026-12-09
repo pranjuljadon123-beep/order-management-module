@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
 import type { Shipment } from "@/hooks/useTracking";
 import { ShipmentMapView } from "./ShipmentMapView";
 import { MilestoneTimeline, type Milestone } from "./MilestoneTimeline";
+import { LaneWatchTab } from "./LaneWatchTab";
+import { formatMoney } from "@/lib/lanewatch/exposure";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,6 +36,7 @@ import {
 interface ShipmentDetailViewProps {
   shipment: Shipment;
   onBack: () => void;
+  initialTab?: string;
 }
 
 // Generate realistic coordinates based on progress
@@ -104,8 +107,8 @@ function getFlagEmoji(countryCode: string): string {
   return String.fromCodePoint(...codePoints);
 }
 
-export function ShipmentDetailView({ shipment, onBack }: ShipmentDetailViewProps) {
-  const [activeTab, setActiveTab] = useState("map");
+export function ShipmentDetailView({ shipment, onBack, initialTab = "map" }: ShipmentDetailViewProps) {
+  const [activeTab, setActiveTab] = useState(initialTab);
   
   // Calculate current vessel position
   const currentPosition = useMemo(() => generateCurrentPosition(shipment), [shipment]);
@@ -346,6 +349,12 @@ export function ShipmentDetailView({ shipment, onBack }: ShipmentDetailViewProps
               <p className="font-medium text-foreground">{shipment.consignee}</p>
             </div>
             <div>
+              <span className="text-muted-foreground text-xs">Cargo value:</span>
+              <p className="font-medium text-foreground">
+                {shipment.cargoValue ? formatMoney(shipment.cargoValue.amount, shipment.cargoValue.currency) : "Not declared"}
+              </p>
+            </div>
+            <div>
               <span className="text-muted-foreground text-xs">Est Delivery:</span>
               <p className="font-medium text-foreground">{shipment.carrierEta || "TBD"}</p>
             </div>
@@ -389,6 +398,13 @@ export function ShipmentDetailView({ shipment, onBack }: ShipmentDetailViewProps
               >
                 Documents
               </TabsTrigger>
+              <TabsTrigger 
+                value="lanewatch" 
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 h-12 gap-1.5"
+              >
+                LaneWatch
+                {shipment.laneWatch && <span className="h-2 w-2 rounded-full bg-destructive" aria-label="At risk" />}
+              </TabsTrigger>
             </TabsList>
 
             {/* Tab Actions */}
@@ -400,7 +416,7 @@ export function ShipmentDetailView({ shipment, onBack }: ShipmentDetailViewProps
             </div>
           </div>
 
-          <TabsContent value="map" className="flex-1 m-0 min-h-0 flex">
+          <TabsContent value="map" className="flex-1 m-0 min-h-0 flex data-[state=inactive]:hidden">
             {/* Map Area */}
             <div className="flex-1 relative">
               <ShipmentMapView 
@@ -472,6 +488,10 @@ export function ShipmentDetailView({ shipment, onBack }: ShipmentDetailViewProps
                 </table>
               </div>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="lanewatch" className="flex-1 m-0 p-4 overflow-auto">
+            <LaneWatchTab shipment={shipment} />
           </TabsContent>
 
           <TabsContent value="documents" className="flex-1 m-0 p-4">

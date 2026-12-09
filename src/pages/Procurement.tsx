@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Plus, Gavel } from 'lucide-react';
+import { Plus, Gavel, Upload } from 'lucide-react';
+import { BaselineUploadDialog } from '@/components/procurement/BaselineUploadDialog';
+import { useBidSummaryJob, useControlTowerProcurement } from '@/hooks/useProcurementInsights';
+import { formatUsd } from '@/lib/procurement/savings';
 import { AuctionStats } from '@/components/auction/AuctionStats';
 import { AuctionRfqList } from '@/components/auction/AuctionRfqList';
 import { RateCardList } from '@/components/procurement/RateCardList';
@@ -15,6 +18,10 @@ import { RfqDetailView } from '@/components/procurement/RfqDetailView';
 const Procurement = () => {
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [selectedRfq, setSelectedRfq] = useState<AuctionRfq | null>(null);
+  const [showBaselineDialog, setShowBaselineDialog] = useState(false);
+  const { savings, fromEmailThisWeek } = useControlTowerProcurement();
+  // When bidding closes on an RFQ that came from email, send the requester the summary.
+  useBidSummaryJob(true);
 
   if (selectedRfq) {
     return (
@@ -58,6 +65,36 @@ const Procurement = () => {
 
       <AuctionStats />
 
+      {/* Savings vs past rates */}
+      <div className="mt-6 rounded-lg border bg-card p-5">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="grid flex-1 gap-5 sm:grid-cols-3">
+            <div className="min-w-0">
+              <p className="text-sm text-muted-foreground">Saved vs your past rates</p>
+              <p className="text-2xl font-bold text-success">{formatUsd(savings.total.saved)}</p>
+              <p className="text-xs text-muted-foreground">{savings.total.percent}% below past, {savings.total.containers} containers</p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm text-muted-foreground">Best lane this month</p>
+              <p className="text-sm font-semibold text-foreground">{savings.bestThisMonthText}</p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm text-muted-foreground">RFQs from email this week</p>
+              <p className="text-2xl font-bold text-foreground">{fromEmailThisWeek}</p>
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-col gap-2 lg:items-end">
+            <p className="text-xs text-muted-foreground">
+              Baseline: {savings.baseline.label}, {savings.baseline.containers} containers
+            </p>
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => setShowBaselineDialog(true)}>
+              <Upload className="h-4 w-4" />
+              Upload past shipments
+            </Button>
+          </div>
+        </div>
+      </div>
+
       <div className="mt-8">
         <Tabs defaultValue="auctions" className="space-y-6">
           <TabsList className="bg-muted/50">
@@ -74,6 +111,8 @@ const Procurement = () => {
           </TabsContent>
         </Tabs>
       </div>
+
+      <BaselineUploadDialog open={showBaselineDialog} onOpenChange={setShowBaselineDialog} />
 
       <CreateRfqDialog 
         open={showCreateDialog} 

@@ -1,5 +1,8 @@
 import { useState, useCallback, useMemo } from "react";
 import type { ViewMode, ShipmentFilter } from "@/components/tracking/TrackingSidebar";
+import { useLaneWatch } from "@/hooks/useLaneWatch";
+import { toIncident, toShipmentRisk } from "@/lib/lanewatch/trackingBridge";
+import { trackingSummary } from "@/lib/controlTower";
 
 export interface Shipment {
   id: string;
@@ -38,6 +41,32 @@ export interface Shipment {
   alert?: string;
   createdAt: Date;
   updatedAt: Date;
+  /** Defaults to ocean. */
+  mode?: "ocean" | "air";
+  cargoValue?: { amount: number; currency: string };
+  /** Set by the LaneWatch engine when a live incident touches this shipment. */
+  laneWatch?: {
+    status: "ACT_NOW" | "WATCH";
+    eventId: string;
+    label: string;
+    text: string;
+    trackingUrl: string;
+    alertedAt: string | null;
+  };
+  /** The LaneWatch strip was marked as read. The shipment still counts as at risk. */
+  laneWatchRead?: boolean;
+}
+
+/** Optional details captured when a shipment is added by hand or by upload. */
+export interface AddShipmentDetails {
+  mode?: "ocean" | "air";
+  origin?: string;
+  destination?: string;
+  consignee?: string;
+  cargoValue?: number;
+  currency?: string;
+  whatsapp?: string;
+  email?: string;
 }
 
 export type IncidentCategory = "weather" | "conflict" | "port-congestion" | "labor-strike" | "geopolitical" | "infrastructure" | "piracy" | "pandemic";
@@ -59,6 +88,13 @@ export interface Incident {
   sourceUrl?: string;
   isRead: boolean;
   estimatedDelayDays?: number;
+  /** Present on incidents that come from the LaneWatch engine. */
+  laneWatchStatus?: "ACT_NOW" | "WATCH";
+  eventId?: string;
+  valueAtRisk?: number;
+  delayWindowText?: string;
+  confirmationText?: string;
+  alertSummary?: string;
 }
 
 export type TimeFilter = "24h" | "7d" | "30d" | "3m" | "6m" | "1y";
@@ -308,7 +344,121 @@ const mockShipments: Shipment[] = [
     createdAt: new Date("2026-08-28"),
     updatedAt: new Date("2026-10-20"),
   },
+  {
+    id: "lw-1",
+    containerId: "MSKU7741026",
+    rfNumber: "RF-2026-011",
+    carrier: { code: "MSKU", name: "Demo Line" },
+    origin: { port: "Delhi ICD via Nhava Sheva", country: "India", countryCode: "IN" },
+    destination: { port: "Jebel Ali", country: "UAE", countryCode: "AE" },
+    consignee: "Gulf Pharma Trading",
+    carrierEta: "14 Dec 2026",
+    prediction: { daysLate: 5 },
+    status: "delayed",
+    isNew: true,
+    progress: {
+      emptyPickup: true,
+      gateIn: true,
+      origin: true,
+      transhipment: { current: 0, total: 0 },
+      destination: false,
+      gateOut: false,
+      emptyReturn: false,
+    },
+    createdAt: new Date("2026-12-03"),
+    updatedAt: new Date("2026-12-08"),
+    mode: "ocean",
+    cargoValue: { amount: 186400, currency: "USD" },
+  },
+  {
+    id: "lw-2",
+    containerId: "TGHU5520913",
+    rfNumber: "RF-2026-012",
+    carrier: { code: "TGHU", name: "Demo Line" },
+    origin: { port: "Mundra", country: "India", countryCode: "IN" },
+    destination: { port: "Jebel Ali", country: "UAE", countryCode: "AE" },
+    consignee: "Al Noor Foods",
+    carrierEta: "11 Dec 2026",
+    prediction: { daysLate: 4 },
+    status: "delayed",
+    isNew: true,
+    progress: {
+      emptyPickup: true,
+      gateIn: true,
+      origin: true,
+      transhipment: { current: 0, total: 0 },
+      destination: false,
+      gateOut: false,
+      emptyReturn: false,
+    },
+    createdAt: new Date("2026-12-02"),
+    updatedAt: new Date("2026-12-08"),
+    mode: "ocean",
+    cargoValue: { amount: 128200, currency: "USD" },
+  },
+  {
+    id: "lw-3",
+    containerId: "OOLU8842310",
+    rfNumber: "RF-2026-013",
+    carrier: { code: "OOLU", name: "Demo Line" },
+    origin: { port: "Nhava Sheva", country: "India", countryCode: "IN" },
+    destination: { port: "Dammam", country: "Saudi Arabia", countryCode: "SA" },
+    consignee: "Gulf Pharma Trading",
+    carrierEta: "16 Dec 2026",
+    prediction: { daysLate: 5 },
+    status: "delayed",
+    isNew: true,
+    progress: {
+      emptyPickup: true,
+      gateIn: true,
+      origin: true,
+      transhipment: { current: 0, total: 0 },
+      destination: false,
+      gateOut: false,
+      emptyReturn: false,
+    },
+    createdAt: new Date("2026-12-04"),
+    updatedAt: new Date("2026-12-08"),
+    mode: "ocean",
+    cargoValue: { amount: 98000, currency: "USD" },
+  },
 ];
+
+/** Illustrative cargo values for the older sample shipments. */
+const SAMPLE_CARGO_VALUES: Record<string, number> = {
+  TRHU6873407: 142000, MEDUKJ783019: 88500, CXRU1542167: 213400, HLBU2847592: 96000, EGLV3948271: 71200,
+  OOLU9283746: 64800, MAEU7728193: 158900, CMAU4429187: 119300, ONEU5583092: 83600, ZIMU3041826: 54700,
+};
+
+const USER_SHIPMENTS_KEY = "daistrix.tracking.user.v1";
+
+function loadUserShipments(): Shipment[] {
+  try {
+    const raw = localStorage.getItem(USER_SHIPMENTS_KEY);
+    if (!raw) return [];
+    return (JSON.parse(raw) as Shipment[]).map((s) => ({ ...s, createdAt: new Date(s.createdAt), updatedAt: new Date(s.updatedAt) }));
+  } catch {
+    return [];
+  }
+}
+
+function saveUserShipments(rows: Shipment[]) {
+  try { localStorage.setItem(USER_SHIPMENTS_KEY, JSON.stringify(rows)); } catch { /* storage unavailable */ }
+}
+
+function initialShipments(): Shipment[] {
+  const seeded = mockShipments.map((s) =>
+    s.cargoValue || !SAMPLE_CARGO_VALUES[s.containerId]
+      ? s
+      : { ...s, cargoValue: { amount: SAMPLE_CARGO_VALUES[s.containerId], currency: "USD" } },
+  );
+  return [...loadUserShipments(), ...seeded];
+}
+
+const countryFromLabel = (label: string) => {
+  const m = label.match(/,\s*([^,(]+?)\s*(?:\(([A-Z]{2})[A-Z]{3}\))?$/);
+  return { country: m?.[1]?.trim() || "Unknown", countryCode: m?.[2] || "XX" };
+};
 
 // Global news incidents that can affect shipments
 const mockGlobalIncidents: Incident[] = [
@@ -479,7 +629,9 @@ function matchIncidentsToShipments(incidents: Incident[], shipments: Shipment[])
 
 export function useTracking() {
   // State
-  const [shipments, setShipments] = useState<Shipment[]>(mockShipments);
+  const laneWatch = useLaneWatch();
+  const [rawShipments, setShipments] = useState<Shipment[]>(initialShipments);
+  const [readLaneWatchIds, setReadLaneWatchIds] = useState<string[]>([]);
   const [viewMode, setViewMode] = useState<ViewMode>("list");
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("3m");
   const [shipmentFilter, setShipmentFilter] = useState<ShipmentFilter>("all");
@@ -493,14 +645,39 @@ export function useTracking() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [dismissedIncidentIds, setDismissedIncidentIds] = useState<string[]>([]);
 
-  // Compute incidents matched to current shipments
+  // LaneWatch is the engine: every shipment a live incident touches carries its strip.
+  const { liveRiskByShipment, liveWarnings, getShipmentByContainer, messages: laneWatchMessages } = laneWatch;
+  const shipments = useMemo(() => rawShipments.map((s) => {
+    if (s.status === "completed") return s;
+    const tracked = getShipmentByContainer(s.containerId);
+    const risk = tracked ? liveRiskByShipment.get(tracked.id) : undefined;
+    if (!tracked || !risk) return s;
+    return {
+      ...s,
+      cargoValue: s.cargoValue ?? tracked.cargoValue,
+      laneWatch: toShipmentRisk(tracked, risk.event, risk.verdict, { baseUrl: window.location.origin, messages: laneWatchMessages }),
+      laneWatchRead: readLaneWatchIds.includes(s.id),
+    };
+  }), [rawShipments, getShipmentByContainer, liveRiskByShipment, laneWatchMessages, readLaneWatchIds]);
+
+  // LaneWatch incidents first (act-now, then watch), then the existing global matching.
   const incidents = useMemo(() => {
+    const fromLaneWatch = liveWarnings.flatMap((w) => {
+      const rows = shipments.filter((s) => s.laneWatch?.eventId === w.event.id);
+      if (rows.length === 0) return [];
+      const containers = new Set(rows.map((s) => s.containerId));
+      return [toIncident(w.event, w.verdict, {
+        shipments: w.shipments.filter((s) => containers.has(s.transportDoc)),
+        messages: laneWatchMessages,
+        trackingIds: rows.map((s) => s.id),
+      })];
+    });
     const matched = matchIncidentsToShipments(mockGlobalIncidents, shipments);
-    return matched.map(inc => ({
+    return [...fromLaneWatch, ...matched].map(inc => ({
       ...inc,
       isRead: dismissedIncidentIds.includes(inc.id),
     }));
-  }, [shipments, dismissedIncidentIds]);
+  }, [shipments, liveWarnings, laneWatchMessages, dismissedIncidentIds]);
 
   // Computed values
   const filteredShipments = useMemo(() => {
@@ -516,6 +693,7 @@ export function useTracking() {
         if (shipmentFilter === "archived") return false;
         if (shipmentFilter === "invalid") return false;
         if (shipmentFilter === "action-required") return !!s.alert;
+        if (shipmentFilter === "lanewatch-risk") return !!s.laneWatch;
         return true;
       });
     }
@@ -590,8 +768,12 @@ export function useTracking() {
       invalid: 0,
       actionRequired: shipments.filter((s) => !!s.alert).length,
       delayed: shipments.filter((s) => s.status === "delayed").length,
+      laneWatchRisk: shipments.filter((s) => !!s.laneWatch).length,
     };
   }, [shipments]);
+
+  // Numbers for the strip above the list and for the Control Tower.
+  const summary = useMemo(() => trackingSummary(shipments), [shipments]);
 
   const activeFiltersCount = useMemo(() => {
     let count = 0;
@@ -607,7 +789,8 @@ export function useTracking() {
   }, [incidents]);
 
   // Actions
-  const addShipment = useCallback((containerId: string, carrier: string) => {
+  const { addUserShipment } = laneWatch;
+  const addShipment = useCallback((containerId: string, carrier: string, details: AddShipmentDetails = {}) => {
     const carrierMap: Record<string, { code: string; name: string }> = {
       mscu: { code: "MSCU", name: "MSC Mediterranean Shipping Company" },
       maeu: { code: "MAEU", name: "Maersk Line" },
@@ -622,9 +805,13 @@ export function useTracking() {
       containerId,
       rfNumber: `RF${Math.floor(Math.random() * 100000)}`,
       carrier: carrierMap[carrier] || { code: carrier.toUpperCase(), name: carrier },
-      origin: { port: "Unknown", country: "Unknown", countryCode: "XX" },
-      destination: { port: "Unknown", country: "Unknown", countryCode: "XX" },
-      consignee: "TBD",
+      origin: details.origin ? { port: details.origin, ...countryFromLabel(details.origin) } : { port: "Unknown", country: "Unknown", countryCode: "XX" },
+      destination: details.destination ? { port: details.destination, ...countryFromLabel(details.destination) } : { port: "Unknown", country: "Unknown", countryCode: "XX" },
+      consignee: details.consignee || "TBD",
+      mode: details.mode ?? "ocean",
+      cargoValue: details.cargoValue && details.cargoValue > 0
+        ? { amount: details.cargoValue, currency: details.currency || "USD" }
+        : undefined,
       carrierEta: undefined,
       prediction: { daysLate: 0 },
       status: "yet-to-start",
@@ -641,8 +828,28 @@ export function useTracking() {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    setShipments((prev) => [newShipment, ...prev]);
+    setShipments((prev) => {
+      const next = [newShipment, ...prev];
+      saveUserShipments(next.filter((s) => !mockShipments.some((m) => m.id === s.id)));
+      return next;
+    });
+    // LaneWatch watches it from now on: corridors are inferred from the port pair.
+    addUserShipment({
+      container: containerId,
+      carrier: newShipment.carrier.name,
+      mode: newShipment.mode,
+      origin: details.origin || "Unknown",
+      destination: details.destination || "Unknown",
+      consigneeName: details.consignee,
+      cargoValue: newShipment.cargoValue,
+      whatsapp: details.whatsapp,
+      email: details.email,
+    });
     return newShipment;
+  }, [addUserShipment]);
+
+  const markLaneWatchRead = useCallback((shipmentId: string) => {
+    setReadLaneWatchIds((prev) => (prev.includes(shipmentId) ? prev : [...prev, shipmentId]));
   }, []);
 
   const markAlertAsRead = useCallback((shipmentId: string) => {
@@ -709,6 +916,7 @@ export function useTracking() {
     isBulkUploadOpen,
     sidebarCollapsed,
     stats,
+    summary,
     activeFiltersCount,
     
     // Setters
@@ -727,6 +935,7 @@ export function useTracking() {
     // Actions
     addShipment,
     markAlertAsRead,
+    markLaneWatchRead,
     markIncidentAsRead,
     resetFilters,
     exportData,

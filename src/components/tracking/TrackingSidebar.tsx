@@ -12,14 +12,15 @@ import {
   LayoutGrid,
   Calendar,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  ShieldAlert
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 export type ViewMode = "list" | "grid" | "calendar";
-export type ShipmentFilter = "all" | "yet-to-start" | "in-transit" | "completed" | "archived" | "invalid" | "action-required" | "delayed";
+export type ShipmentFilter = "all" | "yet-to-start" | "in-transit" | "completed" | "archived" | "invalid" | "action-required" | "delayed" | "lanewatch-risk";
 
 interface TrackingSidebarProps {
   viewMode: ViewMode;
@@ -35,6 +36,7 @@ interface TrackingSidebarProps {
     invalid: number;
     actionRequired: number;
     delayed: number;
+    laneWatchRisk: number;
   };
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
@@ -61,6 +63,7 @@ export function TrackingSidebar({
 }: TrackingSidebarProps) {
   const alertItems: SidebarItem[] = [
     { icon: AlertTriangle, label: "New Delays", count: stats.delayed, filter: "delayed", variant: "destructive" },
+    { icon: ShieldAlert, label: "LaneWatch risk", count: stats.laneWatchRisk, filter: "lanewatch-risk", variant: "destructive" },
   ];
 
   const shipmentFilters: SidebarItem[] = [

@@ -6,8 +6,12 @@ import {
   Check,
   Share2,
   MoreVertical,
-  Scissors
+  Scissors,
+  ShieldAlert,
+  Link2
 } from "lucide-react";
+import { toast } from "sonner";
+import type { Shipment } from "@/hooks/useTracking";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -52,8 +56,11 @@ interface ShipmentCardProps {
     emptyReturn: boolean;
   };
   alert?: string;
+  laneWatch?: Shipment["laneWatch"];
+  laneWatchRead?: boolean;
   onSelect?: () => void;
   onMarkAlertRead?: () => void;
+  onMarkLaneWatchRead?: () => void;
 }
 
 const getFlagEmoji = (countryCode: string) => {
@@ -100,9 +107,21 @@ export function ShipmentCard({
   status,
   progress,
   alert,
+  laneWatch,
+  laneWatchRead,
   onSelect,
   onMarkAlertRead,
+  onMarkLaneWatchRead,
 }: ShipmentCardProps) {
+  const copyTrackingLink = async () => {
+    if (!laneWatch) return;
+    try {
+      await navigator.clipboard.writeText(laneWatch.trackingUrl);
+      toast.success("Tracking link copied");
+    } catch {
+      toast.info(laneWatch.trackingUrl);
+    }
+  };
   const statusBadge = getStatusBadge(status);
 
   const progressSteps = [
@@ -260,6 +279,35 @@ export function ShipmentCard({
           ))}
         </div>
       </div>
+
+      {/* LaneWatch strip */}
+      {laneWatch && !laneWatchRead && (
+        <div
+          className={cn(
+            "flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-t",
+            laneWatch.status === "ACT_NOW" ? "bg-destructive/10 border-destructive/20" : "bg-warning/10 border-warning/20"
+          )}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className={cn(
+            "flex min-w-0 flex-1 items-center gap-2 text-sm",
+            laneWatch.status === "ACT_NOW" ? "text-destructive" : "text-warning"
+          )}>
+            <ShieldAlert className="h-4 w-4 shrink-0" />
+            <span className="min-w-0"><span className="font-semibold">{laneWatch.label}:</span> {laneWatch.text}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button size="sm" variant="outline" className="gap-2" onClick={copyTrackingLink}>
+              <Link2 className="h-3 w-3" />
+              Copy tracking link
+            </Button>
+            <Button size="sm" className="gap-2" onClick={onMarkLaneWatchRead}>
+              <Check className="h-3 w-3" />
+              Mark as Read
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Alert Message */}
       {alert && (

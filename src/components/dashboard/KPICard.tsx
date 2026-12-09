@@ -38,7 +38,7 @@ export function KPICard({
           <p className="text-3xl font-bold tracking-tight text-foreground animate-count-up">
             {value}
           </p>
-          {change !== undefined && (
+          {(change !== undefined || changeLabel) && (
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
               {isPositive && (
                 <span className="flex items-center text-sm font-medium text-success">
@@ -53,7 +53,7 @@ export function KPICard({
                 </span>
               )}
               {changeLabel && (
-                <span className="whitespace-nowrap text-sm text-muted-foreground">
+                <span className={cn("text-sm text-muted-foreground", change !== undefined && "whitespace-nowrap")}>
                   {changeLabel}
                 </span>
               )}

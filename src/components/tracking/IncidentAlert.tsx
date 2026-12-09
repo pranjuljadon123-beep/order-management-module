@@ -13,8 +13,10 @@ import {
   Construction, 
   Skull,
   HeartPulse,
-  Clock
+  Clock,
+  FileSearch
 } from "lucide-react";
+import { formatUsdCompact } from "@/lib/controlTower";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
@@ -24,6 +26,7 @@ import { cn } from "@/lib/utils";
 interface IncidentAlertProps {
   incidents: Incident[];
   onViewImpacted: (incident: Incident) => void;
+  onViewEvidence?: (incident: Incident) => void;
   onDismiss: (incidentId: string) => void;
 }
 
@@ -66,6 +69,7 @@ const severityBorderStyles: Record<IncidentSeverity, string> = {
 export function IncidentAlert({ 
   incidents,
   onViewImpacted,
+  onViewEvidence,
   onDismiss,
 }: IncidentAlertProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -96,9 +100,9 @@ export function IncidentAlert({
       severityBorderStyles[currentIncident.severity]
     )}>
       {/* Header with category and severity */}
-      <div className="flex items-center justify-between px-4 py-2 bg-gradient-to-r from-destructive/10 to-orange-500/10 border-b border-border/50">
-        <div className="flex items-center gap-3">
-          <Badge className="bg-gradient-to-r from-destructive to-orange-500 text-white gap-1.5 px-3 py-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-gradient-to-r from-destructive/10 to-orange-500/10 border-b border-border/50">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Badge className="whitespace-nowrap bg-gradient-to-r from-destructive to-orange-500 text-white gap-1.5 px-3 py-1">
             <Sparkles className="h-3 w-3" />
             <span className="text-sm font-semibold">Incident Lens</span>
             <AlertTriangle className="h-3 w-3" />
@@ -109,16 +113,31 @@ export function IncidentAlert({
             {categoryLabels[currentIncident.category]}
           </Badge>
           
-          <Badge className={cn("text-xs uppercase font-bold", severityStyles[currentIncident.severity])}>
-            {currentIncident.severity}
-          </Badge>
+          {currentIncident.laneWatchStatus === "ACT_NOW" ? (
+            <Badge className="whitespace-nowrap text-xs uppercase font-bold bg-destructive text-destructive-foreground">
+              Act now · Confirmed
+            </Badge>
+          ) : currentIncident.laneWatchStatus === "WATCH" ? (
+            <Badge className="whitespace-nowrap text-xs uppercase font-bold bg-warning text-warning-foreground">
+              Watch · Unconfirmed
+            </Badge>
+          ) : (
+            <Badge className={cn("text-xs uppercase font-bold", severityStyles[currentIncident.severity])}>
+              {currentIncident.severity}
+            </Badge>
+          )}
         </div>
 
-        <div className="flex items-center gap-2">
-          {currentIncident.estimatedDelayDays && currentIncident.estimatedDelayDays > 0 && (
-            <Badge variant="outline" className="gap-1 text-xs text-orange-600 border-orange-300 bg-orange-50 dark:bg-orange-950/30 dark:border-orange-800">
+        <div className="flex flex-wrap items-center gap-2">
+          {currentIncident.laneWatchStatus && (currentIncident.valueAtRisk ?? 0) > 0 && (
+            <Badge variant="outline" className="gap-1 whitespace-nowrap text-xs text-destructive border-destructive/30 bg-destructive/5">
+              {formatUsdCompact(currentIncident.valueAtRisk ?? 0)} cargo at risk
+            </Badge>
+          )}
+          {(currentIncident.delayWindowText || (currentIncident.estimatedDelayDays && currentIncident.estimatedDelayDays > 0)) && (
+            <Badge variant="outline" className="gap-1 whitespace-nowrap text-xs text-orange-600 border-orange-300 bg-orange-50 dark:bg-orange-950/30 dark:border-orange-800">
               <Clock className="h-3 w-3" />
-              +{currentIncident.estimatedDelayDays} days delay
+              {currentIncident.delayWindowText ?? `+${currentIncident.estimatedDelayDays} days delay`}
             </Badge>
           )}
           
@@ -149,6 +168,14 @@ export function IncidentAlert({
             <p className="text-xs sm:text-sm text-muted-foreground mt-1 line-clamp-2">
               {currentIncident.description}
             </p>
+            {currentIncident.laneWatchStatus && (
+              <p className="text-xs text-muted-foreground mt-1">
+                {currentIncident.confirmationText}
+                {currentIncident.laneWatchStatus === "ACT_NOW" && currentIncident.alertSummary && (
+                  <span className="ml-1 font-medium text-success">{currentIncident.alertSummary}</span>
+                )}
+              </p>
+            )}
             
             {/* Affected regions/ports */}
             <div className="flex flex-wrap gap-1.5 mt-2">
@@ -177,6 +204,18 @@ export function IncidentAlert({
               <span className="sm:hidden">{currentIncident.impactedCount}</span>
               <ExternalLink className="h-3 w-3" />
             </Button>
+
+            {currentIncident.laneWatchStatus && onViewEvidence && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => onViewEvidence(currentIncident)}
+              >
+                <FileSearch className="h-3 w-3" />
+                <span className="hidden sm:inline">Evidence</span>
+              </Button>
+            )}
 
             {currentIncident.sourceUrl && (
               <Button 

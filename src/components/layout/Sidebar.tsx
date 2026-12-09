@@ -2,37 +2,22 @@ import { NavLink, Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard,
-  Package,
-  Truck,
-  FileText,
   DollarSign,
   Globe,
   MessageSquare,
   Settings,
   ChevronLeft,
   ChevronRight,
-  Ship,
-  Plane,
   ShoppingCart,
 } from "lucide-react";
 import daistrixLogo from "@/assets/daistrix-logo.svg";
 
 const navItems = [
   { icon: LayoutDashboard, label: "Control Tower", path: "/" },
-  { icon: Package, label: "Orders", path: "/orders" },
+  { icon: Globe, label: "LaneWatch", path: "/tracking" },
   { icon: ShoppingCart, label: "Procurement", path: "/procurement" },
-  { icon: Truck, label: "Shipments", path: "/shipments" },
-  { icon: Package, label: "Tracking", path: "/tracking" },
-  { icon: FileText, label: "Documents", path: "/documents" },
   { icon: DollarSign, label: "Invoices", path: "/invoices" },
-  { icon: Globe, label: "LaneWatch", path: "/risk" },
   { icon: MessageSquare, label: "Messages", path: "/messages" },
-];
-
-const transportModes = [
-  { icon: Ship, label: "Ocean", count: 124 },
-  { icon: Plane, label: "Air", count: 45 },
-  { icon: Truck, label: "Road", count: 89 },
 ];
 
 interface SidebarProps {
@@ -95,31 +80,6 @@ export function Sidebar({ collapsed, onCollapsedChange }: SidebarProps) {
             </NavLink>
           ))}
         </nav>
-
-        {/* Transport Mode Summary */}
-        {!collapsed && (
-          <div className="border-t border-sidebar-border p-4">
-            <p className="mb-3 text-xs font-medium uppercase tracking-wider text-sidebar-foreground/60">
-              Active by Mode
-            </p>
-            <div className="space-y-2">
-              {transportModes.map((mode) => (
-                <div
-                  key={mode.label}
-                  className="flex items-center justify-between rounded-lg bg-sidebar-accent px-3 py-2"
-                >
-                  <div className="flex items-center gap-2 text-sidebar-foreground">
-                    <mode.icon className="h-4 w-4" />
-                    <span className="text-sm">{mode.label}</span>
-                  </div>
-                  <span className="text-sm font-semibold text-accent">
-                    {mode.count}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
 
         {/* Settings */}
         <div className="border-t border-sidebar-border p-3">

@@ -12,9 +12,11 @@ import {
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useLaneWatch } from "@/hooks/useLaneWatch";
 
 export function Header() {
   const navigate = useNavigate();
+  const actNowCount = useLaneWatch().stats.liveActNow;
   const handleLogout = async () => {
     await supabase.auth.signOut();
     toast.success("Signed out");
@@ -38,17 +40,15 @@ export function Header() {
           variant="ghost"
           size="icon"
           className="relative"
-          onClick={() => {
-            toast.info("5 new notifications", {
-              description: "Opening Tracking alerts…",
-            });
-            navigate("/tracking?filter=action-required");
-          }}
+          aria-label={`${actNowCount} confirmed LaneWatch incidents`}
+          onClick={() => navigate("/tracking?filter=lanewatch-risk")}
         >
           <Bell className="h-5 w-5 text-muted-foreground" />
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-medium text-destructive-foreground">
-            5
-          </span>
+          {actNowCount > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-medium text-destructive-foreground">
+              {actNowCount}
+            </span>
+          )}
         </Button>
 
         {/* User Menu */}
@@ -70,7 +70,7 @@ export function Header() {
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => navigate("/settings")}>Profile</DropdownMenuItem>
             <DropdownMenuItem onClick={() => navigate("/settings")}>Team Settings</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => navigate("/tracking?filter=action-required")}>Notifications</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => navigate("/tracking?filter=lanewatch-risk")}>Notifications</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem className="text-destructive" onClick={handleLogout}>Log out</DropdownMenuItem>
           </DropdownMenuContent>

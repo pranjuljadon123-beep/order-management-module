@@ -2,26 +2,18 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Index from "./pages/Index";
 import Procurement from "./pages/Procurement";
-import Shipments from "./pages/Shipments";
 import Tracking from "./pages/Tracking";
 import Invoices from "./pages/Invoices";
-import Orders from "./pages/Orders";
-import Documents from "./pages/Documents";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import NotFound from "./pages/NotFound";
 import Auth from "./pages/Auth";
 import VendorPortal from "./pages/VendorPortal";
 import VendorRfqDetail from "./pages/VendorRfqDetail";
 import Settings from "./pages/Settings";
-import DispatchDetail from "./pages/DispatchDetail";
-import LaneWatchTower from "./pages/LaneWatchTower";
-import LaneWatchOcean from "./pages/LaneWatchOcean";
-import LaneWatchAir from "./pages/LaneWatchAir";
-import LaneWatchEvent from "./pages/LaneWatchEvent";
-import LaneWatchImpact from "./pages/LaneWatchImpact";
+import PublicTracking from "./pages/PublicTracking";
 
 // Website Pages
 import WebsiteHome from "./pages/website/WebsiteHome";
@@ -65,20 +57,21 @@ const App = () => (
           <Route path="/vendor" element={<VendorPortal />} />
           <Route path="/vendor/rfq/:rfqId" element={<VendorRfqDetail />} />
           
+          {/* Public tracking link sent to consignees: no app chrome, no sign-in */}
+          <Route path="/t/:token" element={<PublicTracking />} />
+
           {/* Buyer Portal */}
           <Route path="/" element={<Index />} />
-          <Route path="/orders" element={<Orders />} />
-          <Route path="/procurement" element={<Procurement />} />
-          <Route path="/dispatch/:dispatchId" element={<DispatchDetail />} />
-          <Route path="/shipments" element={<Shipments />} />
           <Route path="/tracking" element={<Tracking />} />
-          <Route path="/documents" element={<Documents />} />
+          <Route path="/procurement" element={<Procurement />} />
           <Route path="/invoices" element={<Invoices />} />
-          <Route path="/risk" element={<LaneWatchTower />} />
-          <Route path="/risk/ocean/:reference" element={<LaneWatchOcean />} />
-          <Route path="/risk/air/:reference" element={<LaneWatchAir />} />
-          <Route path="/risk/event/:code" element={<LaneWatchEvent />} />
-          <Route path="/risk/impact/:code" element={<LaneWatchImpact />} />
+
+          {/* Retired modules: hidden from navigation, old links land somewhere useful */}
+          <Route path="/orders" element={<Navigate to="/tracking" replace />} />
+          <Route path="/shipments" element={<Navigate to="/tracking" replace />} />
+          <Route path="/documents" element={<Navigate to="/tracking" replace />} />
+          <Route path="/risk/*" element={<Navigate to="/tracking" replace />} />
+          <Route path="/dispatch/:dispatchId" element={<Navigate to="/procurement" replace />} />
           <Route path="/messages" element={<PlaceholderPage title="Messages" description="In-platform collaboration and communication tools coming soon." />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<NotFound />} />
