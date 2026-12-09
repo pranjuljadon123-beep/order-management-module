@@ -130,6 +130,11 @@ export function InvoiceRow({
         <div className="text-xs text-muted-foreground truncate">
           Invoice: {invoice.invoiceNumber || "—"}
         </div>
+        {invoice.basis && (
+          <div className="text-xs text-muted-foreground truncate xl:hidden" title={invoice.basis}>
+            {invoice.basis}
+          </div>
+        )}
       </div>
 
       {/* Mode & Route */}
@@ -157,7 +162,7 @@ export function InvoiceRow({
       </div>
 
       {/* Checked against */}
-      <div className="hidden w-[136px] shrink-0 text-xs text-muted-foreground lg:block">
+      <div className="hidden w-[136px] shrink-0 text-xs text-muted-foreground xl:block">
         <div>Checked against</div>
         <div className="line-clamp-2 text-foreground" title={invoice.basis}>
           {invoice.basis ?? "—"}
